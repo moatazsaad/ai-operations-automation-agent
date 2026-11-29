@@ -15,6 +15,7 @@ from app.services.procurement_metrics_service import (
     fetch_reorder_recommendations,
     fetch_top_delayed_suppliers,
 )
+from app.services.risk_service import build_risk_register, fetch_item_supply_chain
 from app.services.operations_report_service import build_operations_report
 from app.services.report_service import build_sales_report
 from app.services.email_service import build_email_draft
@@ -89,6 +90,32 @@ def get_top_delayed_suppliers() -> list:
     Do not reorder the result.
     """
     return fetch_top_delayed_suppliers()
+
+# Both risk tools are read-only, so they are deliberately NOT in
+# READ_ONLY_BLOCKED_MCP_TOOLS - the demo role and the risk analyst get them.
+@mcp.tool()
+def get_risk_register() -> list:
+    """
+    Returns the current procurement risk register, already prioritized.
+    Each risk has a severity (critical, high, medium, low), a type, a title,
+    and the facts behind it. inventory_status distinguishes an actual
+    stockout (zero on hand) from low stock. Do not reorder the result and do
+    not recalculate its numbers. Use for questions about top risks, what to
+    worry about, stockouts, or what needs attention.
+    """
+    return build_risk_register()
+
+@mcp.tool()
+def get_item_supply_chain(item_name: str) -> dict:
+    """
+    Returns the supply picture for one inventory item: its stock position,
+    every purchase order for it with a delivery_status (delayed, open,
+    delivered_on_time, delivered_late), and qualified_suppliers - suppliers
+    that have delivered this item on time and have no delay for it. Use to
+    investigate why an item is at risk or who else could supply it.
+    item_name must match exactly, e.g. "Steel Brackets".
+    """
+    return fetch_item_supply_chain(item_name)
 
 if __name__ == "__main__":
     mcp.run()

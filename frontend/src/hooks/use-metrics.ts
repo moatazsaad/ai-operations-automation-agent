@@ -1,6 +1,6 @@
 // TanStack Query hooks - one per GET endpoint. Each hook gives components a
 // {data, isLoading, isError} triple for free, and useQueries below lets all
-// 6 requests fire in parallel instead of waiting for each other one by one.
+// 7 requests fire in parallel instead of waiting for each other one by one.
 "use client";
 
 import { useQueries, useMutation } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ export function useDashboardMetrics() {
       { queryKey: ["spend-by-supplier"], queryFn: api.getSpendBySupplier },
       { queryKey: ["reorder-recommendations"], queryFn: api.getReorderRecommendations },
       { queryKey: ["top-delayed-suppliers"], queryFn: api.getTopDelayedSuppliers },
+      { queryKey: ["data-quality"], queryFn: api.getDataQuality },
     ],
   });
 
@@ -26,6 +27,7 @@ export function useDashboardMetrics() {
     spendBySupplier,
     reorderRecommendations,
     topDelayedSuppliers,
+    dataQuality,
   ] = results;
 
   return {
@@ -35,6 +37,7 @@ export function useDashboardMetrics() {
     spendBySupplier: spendBySupplier.data ?? [],
     reorderRecommendations: reorderRecommendations.data ?? [],
     topDelayedSuppliers: topDelayedSuppliers.data ?? [],
+    dataQualityIssues: dataQuality.data ?? [],
     // True until every query has settled at least once.
     isLoading: results.some((r) => r.isLoading),
     // True if any single query failed.

@@ -1,13 +1,13 @@
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, HTTPException, Security, Depends
+from contextlib import asynccontextmanager, AsyncExitStack
+from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 from slack_sdk import WebClient
 from agents import Runner
-from agents.mcp import MCPServerStdio, MCPServerStdioParams
+from agents.mcp import MCPServerStdio, create_static_tool_filter
 from dotenv import load_dotenv
+from slowapi.errors import RateLimitExceeded
 import os
 import re
 import time
@@ -15,13 +15,28 @@ import hmac
 import hashlib
 import logging
 from app.services.report_service import build_sales_report
-from app.agent import create_operations_agent
+from app.agent import READ_ONLY_NOTICE, SLACK_READ_ONLY_NOTICE, create_operations_agent, mcp_server_params
 from app.services.operations_report_service import build_operations_report
 from app.routers.metrics import router as metrics_router
 from app.routers.reports import router as reports_router
+from app.routers.auth import router as auth_router
+from app.routers.risk_review import router as risk_review_router
+from app.security import (
+    AGENT_LIMIT,
+    READ_ONLY_BLOCKED_MCP_TOOLS,
+    REPORT_LIMIT,
+    Principal,
+    limiter,
+    rate_limit_exceeded_handler,
+    require_authenticated,
+    require_operator,
+)
 
 # Configure basic logging for the application
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
 
 load_dotenv()
 
@@ -48,28 +63,42 @@ class AgentRequest(BaseModel):
 # Define an application lifespan handler so MCP starts once when FastAPI starts and closes on shutdown
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create the MCP server configuration
-    params = MCPServerStdioParams(
-        command="python",
-        args=["-m", "app.mcp_server"],
-    )
+    # Same interpreter as this process, and this process's DATABASE_URL -
+    # see mcp_server_params() for why both matter.
+    params = mcp_server_params()
 
-    # Create MCP stdio client with tool list 
-    server = MCPServerStdio(
+    # Two MCP connections, differing only in which tools they expose.
+    # Enforcing the read-only scope at the MCP boundary means the demo
+    # role can't reach a write tool even if the model is talked into
+    # asking for one - a prompt can't widen a tool list it can't see.
+    full_server = MCPServerStdio(
         # Pass stdio server startup parameters
         params=params,
 
-        # Cache MCP tool list 
+        # Cache MCP tool list
         cache_tools_list=True,
 
         # Server internal name
         name="operations-mcp",
     )
 
-    # Open MCP server connection for the FastAPI app lifetime
-    async with server:
-        # Store the connected MCP server on the FastAPI app state so routes can access it
-        app.state.mcp_server = server
+    read_only_server = MCPServerStdio(
+        params=params,
+        cache_tools_list=True,
+        name="operations-mcp-readonly",
+        tool_filter=create_static_tool_filter(
+            blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS,
+        ),
+    )
+
+    # Open both MCP server connections for the FastAPI app lifetime
+    async with AsyncExitStack() as stack:
+        await stack.enter_async_context(full_server)
+        await stack.enter_async_context(read_only_server)
+
+        # Store the connected MCP servers on the FastAPI app state so routes can access them
+        app.state.mcp_server = full_server
+        app.state.mcp_server_read_only = read_only_server
 
         # Yield control back to FastAPI while the app is running
         yield
@@ -94,35 +123,37 @@ allowed_origins = [
 
 # Lets a frontend on a different origin (e.g. local dev) call this API from
 # the browser. In production the frontend and API share the same domain, so
-# this has no effect there.
+# this has no effect there. allow_credentials is required for the session
+# cookie to travel on cross-origin dev requests, and it forbids a wildcard
+# origin - which is why ALLOWED_ORIGINS must list origins explicitly.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
+    allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
-# The one secret both the frontend and this server know. Any request
-# missing it, or sending the wrong value, gets rejected before touching the
-# agent, the database, or generating a report.
-APP_API_KEY = os.getenv("APP_API_KEY")
-api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+# Rate limiting, layered under authentication - see app/security.py.
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
+# Login/logout/session. Public by necessity, but brute-force limited.
+app.include_router(auth_router)
 
-def require_api_key(provided_key: str = Security(api_key_header)):
-    if not APP_API_KEY or provided_key != APP_API_KEY:
-        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+# Read-only metrics endpoints under /api/metrics/... Any authenticated
+# role may read these; the per-route rate limits still apply.
+app.include_router(metrics_router, dependencies=[Depends(require_authenticated)])
 
+# Report files under /reports/{filename}. Authenticated like everything
+# else - the dashboard fetches the PDF with credentials and renders it
+# from a blob URL, since a plain <iframe src> can't carry auth.
+app.include_router(reports_router, dependencies=[Depends(require_authenticated)])
 
-# Register the new read-only metrics endpoints under /api/metrics/...
-# Protected: this is real business data, not meant to be public.
-app.include_router(metrics_router, dependencies=[Depends(require_api_key)])
-
-# Register the report file endpoint under /reports/{filename}. Left
-# unprotected on purpose - the <iframe> that shows the PDF inline can't send
-# a custom header, and this only serves an already-generated file by its
-# exact timestamped name, not something that costs money to call.
-app.include_router(reports_router)
+# Risk review workflow under /api/risk-review/... Reads are open to any
+# authenticated role; starting a review and approving/rejecting actions
+# add require_operator per route.
+app.include_router(risk_review_router, dependencies=[Depends(require_authenticated)])
 
 
 # Define a helper function that verifies Slack request signatures
@@ -153,12 +184,13 @@ def verify_slack_signature(request_body: bytes, timestamp: str, slack_signature:
 
 
 # Define a helper function that builds the agent using the connected MCP server
-def get_agent() -> object:
-    # Read the connected MCP server from FastAPI application state
-    server = app.state.mcp_server
+def get_agent(read_only: bool = False, read_only_notice: str = READ_ONLY_NOTICE) -> object:
+    # Read the matching connected MCP server from FastAPI application state.
+    # read_only swaps in the connection whose write tools are filtered out.
+    server = app.state.mcp_server_read_only if read_only else app.state.mcp_server
 
     # Build and return the operations agent wired to that MCP server
-    return create_operations_agent(server)
+    return create_operations_agent(server, read_only=read_only, read_only_notice=read_only_notice)
 
 
 # Define the root health-check endpoint
@@ -168,21 +200,31 @@ async def root():
     return {"message": "AI Operations Agent API is running with MCP"}
 
 
-# Define an endpoint for manually running the agent with a prompt
-@app.post("/run-agent", dependencies=[Depends(require_api_key)])
-async def run_agent(request: AgentRequest):
-    # Build the MCP-connected agent
-    agent = get_agent()
+# Define an endpoint for manually running the agent with a prompt.
+# Any authenticated role may ask questions, but the demo role gets the
+# tool-filtered agent so it can't trigger a write through the model.
+# Rate limited tightly since every call costs an LLM round trip.
+@app.post("/run-agent")
+@limiter.limit(AGENT_LIMIT)
+async def run_agent(
+    request: Request,
+    agent_request: AgentRequest,
+    principal: Principal = Depends(require_authenticated),
+):
+    # Build the MCP-connected agent, scoped to the caller's role
+    agent = get_agent(read_only=not principal.is_operator)
 
     # Run the agent with the user prompt
-    result = await Runner.run(agent, request.prompt)
+    result = await Runner.run(agent, agent_request.prompt)
 
     # Return the final agent output
     return {"response": result.final_output}
 
-# Define an endpoint to directly generate the weekly procurement/operations report
-@app.post("/generate-operations-report", dependencies=[Depends(require_api_key)])
-async def generate_operations_report():
+# Define an endpoint to directly generate the weekly procurement/operations
+# report. Operator-only: this is an operational action that writes files.
+@app.post("/generate-operations-report", dependencies=[Depends(require_operator)])
+@limiter.limit(REPORT_LIMIT)
+async def generate_operations_report(request: Request):
     paths = build_operations_report()
 
     return {
@@ -191,8 +233,11 @@ async def generate_operations_report():
         "pdf_path": paths["pdf_path"],
     }
 
-# Define an endpoint for directly generating the weekly report without going through the agent
-@app.post("/generate-report", dependencies=[Depends(require_api_key)])
+# Define an endpoint for directly generating the weekly sales report without
+# going through the agent. Not used by the dashboard - mainly a
+# server-to-server endpoint, so the X-API-Key service credential satisfies
+# require_operator too.
+@app.post("/generate-report", dependencies=[Depends(require_operator)])
 async def generate_report():
     # Build the markdown and PDF report files
     paths = build_sales_report()
@@ -214,11 +259,17 @@ async def slack_events(request: Request):
     # Parse the request JSON payload
     payload = await request.json()
 
-    # Log that a Slack event was received
-    logging.info("Slack event received")
-
-    # Log the Slack payload for debugging
-    logging.info(f"Slack payload: {payload}")
+    # Log only non-sensitive routing metadata. The raw payload carries
+    # message text and Slack user IDs, so it is deliberately never logged -
+    # logs are retained and shipped elsewhere, and this is user content.
+    inner_event = payload.get("event") or {}
+    logging.info(
+        "Slack event received: type=%s event_type=%s event_id=%s channel=%s",
+        payload.get("type"),
+        inner_event.get("type"),
+        payload.get("event_id"),
+        inner_event.get("channel"),
+    )
 
     # Handle Slack URL verification during app setup by echoing the challenge value
     if payload.get("type") == "url_verification":
@@ -351,8 +402,11 @@ async def slack_events(request: Request):
                     )
                     return {"ok": True}
 
-                # Build the MCP-connected agent for all other Slack requests
-                agent = get_agent()
+                # Build the MCP-connected agent for all other Slack requests.
+                # Always the read-only scope: Slack has no role mapping, and
+                # the write tools would let the agent generate a report
+                # without the requester-approval gate above.
+                agent = get_agent(read_only=True, read_only_notice=SLACK_READ_ONLY_NOTICE)
 
                 # Run the agent on the cleaned Slack message text
                 result = await Runner.run(agent, cleaned_text)
@@ -364,15 +418,17 @@ async def slack_events(request: Request):
                 )
 
             # Catch any unexpected error while processing the Slack event
-            except Exception as e:
-                # Log the error details
+            except Exception:
+                # Full traceback goes to the server log, where it's useful.
                 logging.exception("Slack event error")
 
-                # Send the error message back to Slack when a channel is available
+                # Slack only gets a generic message - exception text can
+                # carry connection strings, SQL, or payload fragments, and
+                # a Slack channel is a wider audience than the server log.
                 if event.get("channel"):
                     slack_client.chat_postMessage(
                         channel=event["channel"],
-                        text=f"Error: {str(e)}",
+                        text="Sorry, something went wrong handling that request. The error has been logged.",
                     )
 
     # Return a success acknowledgment to Slack

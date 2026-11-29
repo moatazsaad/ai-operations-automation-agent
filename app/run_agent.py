@@ -1,8 +1,8 @@
 import asyncio
 import sys
 from agents import Runner
-from agents.mcp import MCPServerStdio, MCPServerStdioParams
-from app.agent import create_operations_agent
+from agents.mcp import MCPServerStdio
+from app.agent import create_operations_agent, mcp_server_params
 
 # Define main async function
 async def main():
@@ -10,8 +10,8 @@ async def main():
     if not user_request:
         user_request = "Generate a weekly sales report."
         
-    # Create MCP server parameters to launch it locally
-    params = MCPServerStdioParams(command="python", args=["-m", "app.mcp_server"])
+    # Same launch parameters as the API: this interpreter, this DATABASE_URL.
+    params = mcp_server_params()
 
     # Create MCP stdio client that will connect to the MCP server process
     server = MCPServerStdio(params=params, cache_tools_list=True, name="operations-mcp")

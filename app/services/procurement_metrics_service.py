@@ -152,7 +152,15 @@ def fetch_supplier_performance() -> list:
                     ELSE 0
                 END
             ) AS on_time_deliveries,
-            SUM(po.total_amount) AS total_spend
+            SUM(po.total_amount) AS total_spend,
+            SUM(
+                CASE
+                    WHEN po.actual_delivery_date IS NOT NULL
+                    AND po.expected_delivery_date IS NULL
+                    THEN 1
+                    ELSE 0
+                END
+            ) AS deliveries_without_due_date
         FROM suppliers s
         LEFT JOIN purchase_orders po
         ON s.id = po.supplier_id
@@ -167,21 +175,27 @@ def fetch_supplier_performance() -> list:
         cursor.close()
         conn.close()
 
-    return [
-        {
-            "supplier_name": row[0],
-            "total_purchase_orders": int(row[1] or 0),
-            "delayed_purchase_orders": int(row[2] or 0),
-            "delivered_purchase_orders": int(row[3] or 0),
-            "on_time_deliveries": int(row[4] or 0),
-            "total_spend": float(row[5] or 0),
-            "on_time_delivery_rate": round(
-                (int(row[4] or 0) / int(row[3] or 1)) * 100,
-                2,
-            ),
-        }
-        for row in rows
-    ]
+    # The rate is measured only on deliveries that had a due date: one
+    # without can't be judged on time or late, and counting it as late
+    # (which `actual <= NULL` would) can flag a reliable supplier.
+    results = []
+    for row in rows:
+        delivered = int(row[3] or 0)
+        undated = int(row[6] or 0)
+        on_time = int(row[4] or 0)
+        results.append(
+            {
+                "supplier_name": row[0],
+                "total_purchase_orders": int(row[1] or 0),
+                "delayed_purchase_orders": int(row[2] or 0),
+                "delivered_purchase_orders": delivered,
+                "on_time_deliveries": on_time,
+                "total_spend": float(row[5] or 0),
+                "on_time_delivery_rate": round((on_time / ((delivered - undated) or 1)) * 100, 2),
+                "deliveries_without_due_date": undated,
+            }
+        )
+    return results
 
 
 # Function to calculate procurement spend by supplier
@@ -240,6 +254,8 @@ def fetch_reorder_recommendations() -> list:
         cursor.close()
         conn.close()
 
+    # A NULL safety stock makes the SQL quantity NULL. It stays None and is
+    # flagged - never filled in with a guessed safety stock.
     return [
         {
             "item_name": row[0],
@@ -248,9 +264,78 @@ def fetch_reorder_recommendations() -> list:
             "reorder_point": row[3],
             "safety_stock": row[4],
             "recommended_order_quantity": row[5],
+            "data_quality_issues": (
+                ["Safety stock is missing, so the order quantity can't be computed."] if row[4] is None else []
+            ),
         }
         for row in rows
     ]
+
+
+# Missing values the rules depend on. schema.sql forbids all three; the
+# database this project was first built on allows them (appendix B 4.13).
+def fetch_data_quality_issues() -> list:
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            """
+            SELECT item_name FROM inventory
+            WHERE safety_stock IS NULL
+            ORDER BY item_name
+            """
+        )
+        missing_safety_stock = cursor.fetchall()
+        cursor.execute(
+            """
+            SELECT id, item_name, actual_delivery_date IS NULL AS is_open FROM purchase_orders
+            WHERE expected_delivery_date IS NULL
+            ORDER BY id
+            """
+        )
+        missing_due_date = cursor.fetchall()
+        cursor.execute(
+            """
+            SELECT id, item_name FROM purchase_orders
+            WHERE supplier_id IS NULL
+            ORDER BY id
+            """
+        )
+        missing_supplier = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    issues = [
+        {
+            "issue": "missing_safety_stock",
+            "reference": row[0],
+            "impact": "No recommended order quantity; a reorder requisition can't be raised.",
+        }
+        for row in missing_safety_stock
+    ]
+    issues += [
+        {
+            "issue": "missing_expected_delivery_date",
+            "reference": f"PO #{int(row[0])} ({row[1]})",
+            "impact": (
+                "Open: can't be judged late or on schedule."
+                if row[2]
+                else "Delivered: left out of the supplier's on-time rate."
+            ),
+        }
+        for row in missing_due_date
+    ]
+    issues += [
+        {
+            "issue": "missing_supplier",
+            "reference": f"PO #{int(row[0])} ({row[1]})",
+            "impact": "Left out of every supplier metric and the risk register.",
+        }
+        for row in missing_supplier
+    ]
+    return issues
 
 
 # Testing commands:

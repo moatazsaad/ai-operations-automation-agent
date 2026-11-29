@@ -19,12 +19,22 @@ reports/
 
 # OS/editor files
 .DS_Store
+# Windows "downloaded from the internet" markers, copied in as files under WSL
+*:Zone.Identifier
 .vscode/
 .idea/
 
 # Test/cache folders
 .pytest_cache/
 .mypy_cache/
-.ruff_cache/.env
-ai_ops_dump.sql
+.ruff_cache/
+
+# Database dumps/backups. Ignored broadly on purpose so a dump can't be
+# committed by accident - the schema and synthetic seed files under
+# app/database/ (and its migrations) are re-allowed below because they
+# must be in version control for the project to be runnable from a clone.
+# tests/test_migrations.py fails if any .sql under app/database/ is ignored.
 *.sql
+!app/database/schema.sql
+!app/database/seed.sql
+!app/database/migrations/*.sql

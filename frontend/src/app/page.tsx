@@ -2,7 +2,7 @@
 // insights/actions/KPIs shown across the sections below.
 "use client";
 
-import { Package, Bot, BarChart3, Lightbulb, CheckCircle2, LineChart, FolderOpen, FileText } from "lucide-react";
+import { Package, Bot, BarChart3, Lightbulb, CheckCircle2, LineChart, FolderOpen, FileText, ShieldAlert } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useDashboardMetrics } from "@/hooks/use-metrics";
@@ -14,7 +14,11 @@ import { ProcurementAnalytics } from "@/components/dashboard/procurement-analyti
 import { DetailedDataTabs } from "@/components/dashboard/detailed-data-tabs";
 import { AskAgentPanel } from "@/components/dashboard/ask-agent-panel";
 import { GenerateReportButton } from "@/components/dashboard/generate-report-button";
+import { DataQualityNotice } from "@/components/dashboard/data-quality-notice";
 import { Section } from "@/components/dashboard/section";
+import { RiskReviewSection } from "@/components/risk/risk-review-section";
+import { AuthGate } from "@/components/auth/auth-gate";
+import { SessionBar } from "@/components/auth/session-bar";
 import {
   KpiSkeletons,
   InsightSkeletons,
@@ -23,14 +27,26 @@ import {
   TableSkeleton,
 } from "@/components/dashboard/skeletons";
 
+// The dashboard only renders for an authenticated session; AuthGate shows
+// the login screen otherwise. The server enforces this independently - the
+// gate just avoids rendering a page whose every request would 401.
 export default function DashboardPage() {
+  return (
+    <AuthGate>
+      <Dashboard />
+    </AuthGate>
+  );
+}
+
+function Dashboard() {
   const metrics = useDashboardMetrics();
 
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-6 py-8">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      {/* Header - wraps at phone width so the session bar drops below the
+          title instead of widening the page (appendix B 7.6). */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
           <h1 className="flex items-center gap-2 text-3xl font-extrabold tracking-tight">
             <Package className="h-7 w-7 text-[#2a78d6]" />
             AI Procurement Control Tower
@@ -40,7 +56,10 @@ export default function DashboardPage() {
             operations agent.
           </p>
         </div>
-        <ThemeToggle />
+        <div className="flex flex-wrap items-center gap-2">
+          <SessionBar />
+          <ThemeToggle />
+        </div>
       </div>
       <Separator />
 
@@ -54,6 +73,8 @@ export default function DashboardPage() {
           Could not load data from the API. Confirm the backend is running and reachable.
         </p>
       )}
+
+      <DataQualityNotice issues={metrics.dataQualityIssues} />
 
       <Section icon={BarChart3} title="Executive Overview">
         {metrics.isLoading ? <KpiSkeletons /> : <KpiCards {...computeKpis(metrics)} />}
@@ -71,6 +92,11 @@ export default function DashboardPage() {
         ) : (
           <RecommendedActions actions={buildActions(metrics)} />
         )}
+      </Section>
+      <Separator />
+
+      <Section icon={ShieldAlert} title="AI Risk Review">
+        <RiskReviewSection />
       </Section>
       <Separator />
 

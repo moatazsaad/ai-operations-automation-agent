@@ -1,12 +1,94 @@
-from agents import Agent
-from agents.extensions.models.litellm_model import LitellmModel
+import os
+import sys
 
-# Create the model instance
-model = LitellmModel(model="huggingface/openai/gpt-oss-20b:fireworks-ai")
+from agents import Agent, ModelRetryBackoffSettings, ModelRetrySettings, ModelSettings, retry_policies
+from agents.extensions.models.litellm_model import LitellmModel
+from agents.mcp import MCPServerStdioParams
+from mcp.client.stdio import get_default_environment
+
+# gpt-oss-20b through the Hugging Face router, which picks the provider
+# per request. Pinning one with a ":provider" suffix failed twice during
+# the live validation: ":fireworks-ai" stopped serving the model
+# ("model_not_supported"), then ":deepinfra" was rate-limited upstream
+# while the router's own choice and four other providers answered. The
+# cost of not pinning: the provider, and so the exact price and latency,
+# can change between requests (docs/learning/17-agentic-workflows.md §4.8).
+# LLM_MODEL overrides it, e.g. to pin a provider again.
+DEFAULT_LLM_MODEL = "huggingface/openai/gpt-oss-20b"
+
+
+# Transient provider errors are retried, twice, with backoff. The live
+# validation hit "temporarily rate-limited upstream" (HTTP 429) on four
+# of five risks in one review; without a retry each one failed at once.
+# Replaying a model request is safe: tools run on our side only after a
+# response arrives, so a retried request can't execute anything twice.
+# The risk review's time budget still caps the total wait.
+MODEL_RETRY = ModelRetrySettings(
+    max_retries=2,
+    backoff=ModelRetryBackoffSettings(initial_delay=2.0, multiplier=2.0, max_delay=10.0, jitter=True),
+    policy=retry_policies.any(
+        retry_policies.provider_suggested(),
+        retry_policies.http_status([429, 500, 502, 503, 504]),
+        retry_policies.network_error(),
+    ),
+)
+
+
+def build_model() -> LitellmModel:
+    """The model for both agents. Read at call time, like the rest of the config."""
+    return LitellmModel(model=os.getenv("LLM_MODEL") or DEFAULT_LLM_MODEL)
+
+
+def mcp_server_params() -> MCPServerStdioParams:
+    """How to launch the MCP tool server as a subprocess.
+
+    The mcp SDK starts the subprocess with only an allowlist of the parent's
+    environment (HOME, PATH, ...). Without passing DATABASE_URL explicitly,
+    the tools would load it from .env on their own and could read a
+    different database than the API that started them. sys.executable keeps
+    the subprocess on the same interpreter and virtualenv.
+    """
+    env = get_default_environment()
+    if os.getenv("DATABASE_URL"):
+        env["DATABASE_URL"] = os.environ["DATABASE_URL"]
+    return MCPServerStdioParams(command=sys.executable, args=["-m", "app.mcp_server"], env=env)
+
+
+# Extra instruction for the read-only demo role. The real enforcement is
+# the MCP tool filter (the write tools aren't in its tool list at all) -
+# this only makes the agent explain the limit instead of claiming it ran
+# a report it never could.
+READ_ONLY_NOTICE = """
+
+    Read-only mode:
+    - You are running for a read-only demo account.
+    - Report generation and email drafting tools are not available to you.
+    - If the user asks for a report to be generated or an email drafted, explain
+      that this demo account is read-only and that report generation requires the
+      operator account. Still answer any data questions normally.
+    """
+
+
+# Slack chat also gets the read-only tool scope. Report generation from
+# Slack must go through the keyword command, which prepares the report and
+# waits for the requester's "approve" before uploading anything - letting
+# the agent call the write tools directly would skip that gate.
+SLACK_READ_ONLY_NOTICE = """
+
+    Slack mode:
+    - Report generation and email drafting tools are not available in this chat.
+    - If the user asks for a report, tell them to send "generate weekly operations report"
+      or "generate weekly sales report". That command prepares the report and waits
+      for their approval before uploading it. Still answer any data questions normally.
+    """
 
 
 # Function to build and return the operations agent
-def create_operations_agent(mcp_server) -> Agent:
+def create_operations_agent(
+    mcp_server,
+    read_only: bool = False,
+    read_only_notice: str = READ_ONLY_NOTICE,
+) -> Agent:
     # Return an agent that uses MCP tools
     return Agent(
         name="operations_agent",
@@ -30,6 +112,8 @@ def create_operations_agent(mcp_server) -> Agent:
     - For general supplier performance, supplier reliability, vendor scorecard, or on-time delivery questions, use get_supplier_performance
 
     - For procurement spend by supplier or supplier spend questions, use get_procurement_spend_by_supplier
+    - For top risks, biggest problems, stockouts, or what needs attention, use get_risk_register
+    - For why a specific item is at risk, its purchase orders, or who else can supply it, use get_item_supply_chain
     - For operations report, procurement report, inventory report, or supplier report requests, use generate_operations_report
     - For sales report requests, use generate_sales_report
     - For requests to draft an email about a generated report, use draft_sales_report_email
@@ -47,9 +131,11 @@ def create_operations_agent(mcp_server) -> Agent:
     - Do not reorder the suppliers
     - Do not invent columns such as total days late unless the tool returns them
     - Show only these fields if available: supplier_name, delayed_po_count, average_days_delayed, max_days_delayed
-    """,
+    """
+    + (read_only_notice if read_only else ""),
         # Attach model
-        model=model,
+        model=build_model(),
+        model_settings=ModelSettings(retry=MODEL_RETRY),
 
         # Attach MCP server to call MCP tools
         mcp_servers=[mcp_server],

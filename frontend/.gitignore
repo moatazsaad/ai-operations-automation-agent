@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# The example file holds no secrets and documents the one public var.
+!.env.example
 
 # vercel
 .vercel

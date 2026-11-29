@@ -3,6 +3,14 @@
 // no per-tab column list to keep in sync by hand.
 import { cleanColumnName } from "@/lib/clean-column-name";
 
+// null is a value missing from the source data (appendix B 4.13): say so
+// instead of printing "null". Lists (data_quality_issues) join into one cell.
+function formatCell(value: unknown): string {
+  if (value === null || value === undefined) return "missing";
+  if (Array.isArray(value)) return value.length ? value.join(" ") : "-";
+  return String(value);
+}
+
 export function DataTable<T extends object>({
   rows,
   emptyMessage,
@@ -37,7 +45,7 @@ export function DataTable<T extends object>({
             <tr key={i} className="border-t">
               {columns.map((col) => (
                 <td key={col} className="px-3 py-2">
-                  {String(row[col])}
+                  {formatCell(row[col])}
                 </td>
               ))}
             </tr>

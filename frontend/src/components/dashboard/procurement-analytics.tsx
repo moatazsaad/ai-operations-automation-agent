@@ -71,10 +71,11 @@ export function ProcurementAnalytics({
 
         <ChartCard title="Inventory Risk by Item (Top 10)">
           <TopNBarChart
-            data={reorderRecommendations.map((r) => ({
-              name: r.item_name,
-              value: r.recommended_order_quantity,
-            }))}
+            // An item with no computable quantity has no bar, rather than a
+            // bar of 0; the data-quality notice lists it.
+            data={reorderRecommendations.flatMap((r) =>
+              r.recommended_order_quantity === null ? [] : [{ name: r.item_name, value: r.recommended_order_quantity }]
+            )}
             color={CHART_COLORS.yellow}
           />
         </ChartCard>

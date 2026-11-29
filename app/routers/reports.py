@@ -3,8 +3,10 @@
 # files to disk - nothing served them over HTTP until this router.
 import re
 from pathlib import Path
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
+
+from app.security import REPORT_FILE_LIMIT, limiter
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -16,7 +18,8 @@ FILENAME_PATTERN = re.compile(r"^[\w\-]+\.(pdf|md)$")
 
 
 @router.get("/{filename}")
-def get_report_file(filename: str):
+@limiter.limit(REPORT_FILE_LIMIT)
+def get_report_file(request: Request, filename: str):
     if not FILENAME_PATTERN.match(filename):
         raise HTTPException(status_code=400, detail="Invalid report filename")
 

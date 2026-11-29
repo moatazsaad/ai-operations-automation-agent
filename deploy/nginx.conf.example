@@ -1,0 +1,55 @@
+# Reference Nginx config for the production topology. This is
+# documentation, not an applied file - copy the relevant parts into the
+# server's own site config.
+#
+# Two things here matter to the application and are easy to get wrong:
+#
+# 1. X-Forwarded-For / X-Real-IP must be forwarded, or every request
+#    arrives from the proxy's own address and the per-IP rate limits in
+#    app/security.py collapse into one shared bucket for all visitors.
+#    Forwarding alone isn't enough: uvicorn only trusts those headers
+#    when started with --proxy-headers --forwarded-allow-ips=127.0.0.1
+#    (see the systemd unit snippet in the README).
+#
+# 2. The frontend and API are served from the SAME origin. That's what
+#    makes the SameSite=Strict session cookie work without any CORS
+#    exception, and it's why ALLOWED_ORIGINS can stay empty in production.
+
+server {
+    listen 80;
+    server_name aiops.example.com;
+
+    # Certbot manages the redirect to HTTPS.
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name aiops.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/aiops.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/aiops.example.com/privkey.pem;
+
+    # The Next.js static export (frontend/out), served directly.
+    root /var/www/aiops;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Everything the API owns. Keeping these under the same origin as the
+    # static files is what lets the session cookie be SameSite=Strict.
+    location ~ ^/(api/|auth/|run-agent|generate-report|generate-operations-report|reports/|slack/events|docs|openapi.json) {
+        proxy_pass http://127.0.0.1:8000;
+
+        proxy_set_header Host              $host;
+        # Required for per-IP rate limiting to be meaningful.
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # The agent calls an LLM, which can take a while.
+        proxy_read_timeout 120s;
+    }
+}

@@ -94,7 +94,11 @@ export function buildActions(data: DashboardData): string[] {
   const actions: string[] = [];
 
   for (const item of data.reorderRecommendations) {
-    actions.push(`Reorder ${item.recommended_order_quantity} units of ${item.item_name}.`);
+    actions.push(
+      item.recommended_order_quantity === null
+        ? `Record a safety stock for ${item.item_name} - its reorder quantity can't be computed without one.`
+        : `Reorder ${item.recommended_order_quantity} units of ${item.item_name}.`
+    );
   }
 
   for (const order of data.delayedPurchaseOrders) {
