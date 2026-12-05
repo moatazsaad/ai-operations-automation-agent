@@ -1,0 +1,4 @@
+# Minimal set for the test suite and the synthetic seed script.
+psycopg2-binary==2.9.11
+python-dotenv==1.2.2
+pytest==8.4.2
