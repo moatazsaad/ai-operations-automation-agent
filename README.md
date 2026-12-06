@@ -1,11 +1,15 @@
-# AI Operations Automation Agent
+<h1 align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="AI Operations Automation Agent: ask procurement questions in plain English; every number comes from SQL, never from the model. Example trace on synthetic data: 'Which suppliers have the worst delays?' calls get_top_delayed_suppliers and returns a ranked table of suppliers with late PO counts and maximum days late.">
+</h1>
 
-**Ask procurement questions in plain English. Get answers from the database, not from the model's imagination.**
+<p align="center">
+  <a href="https://aiops.moatazai.com"><b>Live demo</b></a> ·
+  <a href="#run-it-locally">Run locally</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml"><img src="https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml/badge.svg" alt="tests" align="center"></a>
+</p>
 
-[![tests](https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml)
-&nbsp;**Live demo:** [aiops.moatazai.com](https://aiops.moatazai.com) · runs on a synthetic dataset
-
-![Dashboard overview](assets/project_overview.png)
+![Dashboard overview, synthetic data](assets/project_overview.png)
 
 ---
 
