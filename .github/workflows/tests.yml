@@ -6,6 +6,7 @@ on:
 
 jobs:
   test:
+    # Demo service layer + parity with the standalone server, on real PostgreSQL.
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -23,5 +24,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
+      - run: pip install -r requirements-dev.txt -e ./procurement-mcp
       - run: python -m pytest -q
+
+  procurement-mcp:
+    # The standalone MCP server on its own: no database, no demo dependencies.
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install "./procurement-mcp[test]"
+      - run: python -m pytest -q procurement-mcp/tests
