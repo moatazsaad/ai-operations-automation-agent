@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://aiops.moatazai.com"><b>Live demo</b></a> ·
+  <a href="#use-the-tools-in-your-own-ai-assistant">Use the tools in your AI assistant</a> ·
   <a href="#run-it-locally">Run locally</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml"><img src="https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml/badge.svg" alt="tests" align="center"></a>
@@ -57,6 +58,16 @@ flowchart LR
 - **Approval before anything leaves.** Reports wait in a pending state until the original requester replies `approve` in Slack. Anyone else is refused.
 - **Open-weight model.** OpenAI's `gpt-oss-20b`, served through LiteLLM, so the model can be swapped without code changes.
 
+## Use the tools in your own AI assistant
+
+The procurement tools are also packaged as a standalone MCP server: **[`procurement-mcp/`](procurement-mcp/)**. It needs no PostgreSQL, API key or web app. Add it to Claude Code, Claude Desktop or any MCP client with one command, and it runs on the same synthetic data or on your own CSV export:
+
+```bash
+claude mcp add procurement -- uvx --from "git+https://github.com/moatazsaad/ai-operations-automation-agent@procurement-mcp-v0.1.0#subdirectory=procurement-mcp" procurement-mcp
+```
+
+A parity test in CI checks that it returns the same numbers as the PostgreSQL service layer behind this demo.
+
 ## Security
 
 - Slack requests are verified with HMAC signatures and a timestamp check against replay attacks.
@@ -100,7 +111,7 @@ The suite rebuilds a test database, loads the synthetic data, and checks the bus
 - Supplier spend adds up to total PO spend.
 - Sales KPIs count only completed orders.
 
-CI runs it against PostgreSQL on every push.
+CI runs it against PostgreSQL on every push, together with the parity test for the standalone server and the server's own tests on Linux and Windows.
 
 ## Limitations and next steps
 
