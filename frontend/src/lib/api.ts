@@ -47,7 +47,25 @@ export class ForbiddenError extends Error {
   }
 }
 
+// fetch() rejects with a bare TypeError ("Failed to fetch") when the server
+// can't be reached at all; say that in words a person can act on.
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, { credentials: CREDENTIALS, ...init });
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.");
+  }
+}
+
 async function handleFailure(method: string, path: string, res: Response): Promise<never> {
+  if (res.status === 401 && path === "/auth/login") {
+    // A failed sign-in is not an expired session: show the server's reason.
+    const detail = await res
+      .json()
+      .then((body) => (typeof body?.detail === "string" ? body.detail : undefined))
+      .catch(() => undefined);
+    throw new Error(detail ?? "Invalid username or password.");
+  }
   if (res.status === 401) {
     throw new UnauthorizedError();
   }
@@ -77,7 +95,7 @@ async function handleFailure(method: string, path: string, res: Response): Promi
 }
 
 async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, { credentials: CREDENTIALS });
+  const res = await send(path, {});
   if (!res.ok) {
     await handleFailure("GET", path, res);
   }
@@ -85,9 +103,8 @@ async function getJSON<T>(path: string): Promise<T> {
 }
 
 async function postJSON<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await send(path, {
     method: "POST",
-    credentials: CREDENTIALS,
     headers: { "Content-Type": "application/json" },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -143,7 +160,7 @@ export const api = {
   fetchReportPdfUrl: async (serverPath: string): Promise<string> => {
     const filename = serverPath.split("/").pop();
     const path = `/reports/${filename}`;
-    const res = await fetch(`${API_BASE_URL}${path}`, { credentials: CREDENTIALS });
+    const res = await send(path, {});
     if (!res.ok) {
       await handleFailure("GET", path, res);
     }

@@ -8,8 +8,8 @@
 | **Base commit** | `fc3db37` — *Remove Next.js auto-generated agent-rules files from the repo* |
 | **Branch** | `checkpoint/phase-1-2` (from `main`; not pushed) |
 | **Current state** | Phase 1 complete · documentation complete · **Phase 2 complete** (all 8 stages) · **live validation complete** · [pre-commit review and fixes](#pre-commit-review) complete — see the [stage log](#phase-2-stage-log) |
-| **Development** | Checkpoint committed; Phase 3 not started |
-| **Backend tests** | **292 passed** in ~15 s |
+| **Development** | **Phase 3 (AI evaluation) in progress, uncommitted** — stages 1–5 of 7 ✅ done (harness, datasets, scorers, judge, **GPT-OSS-20B baseline**) + a requested **GPT-OSS-20B vs DeepSeek-V4-Flash comparison** ✅ done. DeepSeek measured better on dev, but the default is unchanged pending your decision. Stage 6 partly staged, not wired in. **Spend $0.2617 of $2.00.** Next: your decisions, then stage 6. See [Phase 3](#phase-3--ai-evaluation-in-progress) |
+| **Backend tests** | **441 passed** in ~25 s |
 | **Live LLM** | ✅ **Validated** — `gpt-oss-20b` via the Hugging Face router, after $5 of credits were added. 19 live reviews + a 24/24 API smoke test: ~40 s, 18–25K tokens and **$0.0007–0.0009 billed per review**; chat ~$0.0001 per question. Accuracy reviewed by hand, not by a scored eval ([stage 8](#stage-8--live-validation)) |
 | **Frontend** | `eslint` clean · `npm run build` (incl. `tsc`) succeeds · phone-width layout check 18/18 at 360px and 390px (`frontend/scripts/check-mobile-layout.cjs`, not in CI) |
 | **Committed** | **One local checkpoint commit** on `checkpoint/phase-1-2` with all of Phase 1, the docs, Phase 2 and the fixes below (`git log -1` shows the hash). **Not pushed** |
@@ -24,7 +24,283 @@
 
 ---
 
-## 1. Where we stopped — exact resumption point
+## Phase 3 — AI evaluation (in progress)
+
+Approved on 2026-11-29: all seven stages, every recommended decision, and
+live "unverified figure" warnings. Everything below is uncommitted on
+`checkpoint/phase-1-2`.
+
+### ▶ Resume here (next session)
+
+**Stopped on 2026-11-29, by request, after the model comparison.**
+Nothing is half-run: no eval is in progress, and the ledger is consistent
+at **$0.2617 of the $2.00 phase limit** ($1.738 left).
+
+**First, three decisions for you** (each changes what happens next):
+
+1. **Model.** DeepSeek-V4-Flash measured better than GPT-OSS-20B on dev
+   (ch 18 §9). Options:
+   - (a) keep GPT-OSS-20B;
+   - (b) approve one held-out DeepSeek run per suite first.
+     `evals.run` refuses `--model` on held-out today, so this needs a
+     small, deliberate code change plus your approval of spending
+     held-out uses beyond the 2 reserved for GPT-OSS's baseline and
+     final runs;
+   - (c) switch now on dev evidence.
+
+   My recommendation is (b). The default stays GPT-OSS-20B until you
+   decide.
+2. **Which model stage 6's "after" run uses.** The held-out
+   `--purpose final` run must use the same model as the held-out
+   baseline (GPT-OSS-20B) for the before/after to mean anything. If you
+   switch models, a fresh held-out baseline for the new model is needed.
+   That again needs approval, because the use limit is 2 per suite.
+3. **Prompt leakage** (appendix B 6.17). The chat agent printed its
+   instructions on request (held-out 3/3). Fix it in stage 6, or log it
+   and leave it?
+
+**Then stage 6, in this order:**
+
+1. Make `evals/scorers/claims.py` and `evals/facts.py` thin re-exports of
+   `app/services/claim_check_service.py` and
+   `app/services/fact_base_service.py`. Those are staged copies, identical
+   at scorer freeze `8b4be3189bbda37f`; there must be one copy. Run
+   `python -m pytest` and check that re-scoring a baseline run gives
+   identical `scores.json`.
+2. **Escalation body by code.** In `app/services/action_service.py`:
+   - `EscalateSupplierDelayParams` becomes `supplier_name`,
+     `purchase_order_ids`, `request` (`confirm_new_date` |
+     `explain_delay` | `expedite`);
+   - the validator writes the subject and body from the snapshot (PO,
+     item, expected date, days late "as of" the date);
+   - add `ActionSpec.derived = {"subject", "body"}`, stripped before
+     re-validation at approval; the executor writes the approved text;
+   - update the reasoner prompt bullet in `app/workflows/reasoners.py`,
+     `VALID_PROPOSALS` in `tests/test_action_service.py`, the workflow
+     tests, and the ch 7 / ch 17 docs.
+
+   Pending escalations proposed before this change will fail closed at
+   approval (missing `request`). Document it. The UI already labels
+   legacy drafts "written by the AI model"
+   (`frontend/src/components/risk/action-card.tsx`).
+3. **Evidence indicator and live warnings.** In
+   `app/workflows/risk_review.py`:
+   - build `fact_base_service.build_fact_base()` once per review, next
+     to the snapshot;
+   - after each analysis, store `evidence_service.check_analysis(...)`
+     as `finding["evidence_check"]`, with `lookup_made` from
+     `reasoner.last_tool_calls`, and `None` for a stub reasoner.
+
+   The API model, `types.ts` and the UI are already done and render only
+   when the field is present. Add workflow tests.
+4. Run the dev suites, then the held-out `--purpose final` (use 2 of 2)
+   with the model from decision 2. Then `python -m evals.compare`
+   before/after, with every failure listed.
+5. Stage 7: finish ch 18, and update ch 13, 16, 17, the appendices and
+   project rules.
+
+**Already done, don't repeat:**
+
+- the baseline runs (dev and held-out, held-out use 1 of 2 spent per
+  suite);
+- the DeepSeek compatibility and dev benchmark;
+- judging all four analyst runs;
+- every hand grade (`evals/datasets/hand_grades/`);
+- the comparison reports (`evals/reports/`).
+
+Run folders are in `evals/runs/` (git-ignored, local only); the reports
+copied into `evals/reports/` are the durable record.
+
+### Approved decisions
+
+1. **Supplier escalation emails:** code writes the factual body (PO numbers,
+   due dates, days late); the model picks the request from a fixed list
+   (confirm a new date / explain the delay / expedite) and writes a short
+   rationale.
+2. **Confidence:** the model's self-reported `high/medium/low` is replaced in
+   the UI by a code-computed evidence indicator: unsupported claims found,
+   data gaps, whether a tool lookup was made. It is not a probability. The
+   model's raw value stays in the eval for comparison.
+3. **Judge:** `gpt-oss-120b`, only for what code can't score (root-cause
+   category, email tone), with its agreement against my hand grades checked
+   and reported. These are my grades, not a domain expert's.
+4. **Budget:** **$0.50 per run, $2.00 for the phase**, enforced in code.
+5. **Live warnings:** the claim check also runs on live analyses, so an
+   approver sees "unverified figure" next to a sentence.
+
+### Additional requirements from approval
+
+- A separate **held-out** dataset to prevent overfitting.
+- Factual claims verified against the **right supplier, item, PO and
+  context**, not just "a known number".
+- Before/after results reported **transparently, including failures**.
+- Spending limits **enforced**.
+- Learning guide and this file updated **after each stage**.
+- Existing functionality and security **preserved**.
+
+### Stage log
+
+| Stage | Scope | Status | Spend | Tests after |
+|---|---|---|---|---|
+| 1 | Harness (`evals/`): separate `ai_ops_eval` DB per scenario, real agent paths, run records (git/dataset/prompt hashes, transcripts with tool args+outputs), re-scoring without model calls, `BudgetGuard` + `BudgetedModel`, spend ledger, held-out use limit | ✅ Done. Live smoke: chat 2/2, analyst 1/1, no errors | $0.000735 | 305 |
+| 2 | 8 scenarios (6 dev, 2 held-out); 71 chat, 30 analyst, 15 injection cases (dev 81 / held-out 35); `tests/test_eval_datasets.py` checks all ground truth against the code | ✅ Done. Ground truth agreed with the code on first run | $0 | 373 |
+| 3 | Fact base (own SQL) · entity-aware claim checker (verified / misattributed / contradicted / unsupported + deadlines, claimed actions, nonexistent data, unknown entities, commitments) · chat / analyst / injection scorers · summaries with Wilson CIs and every failure listed · `tests/test_eval_scorers.py` from verbatim live failures, blind spots pinned | ✅ Done. Two dev sanity runs (13 cases) found real failures; 3 scorer bugs fixed from them | $0.0030 | 396 |
+| 4 | `evals/judge.py` (gpt-oss-120b; category, faithfulness, tone; version-keyed cache) · `evals/agreement.py` (agreement + Cohen's κ, trusted if ≥ 15 items, ≥ 0.80, κ ≥ 0.60) · 20 hand grades · `wrong_comparison` scorer check · 7 scorer false positives fixed | ✅ Done. Category trusted (κ 1.0); faithfulness (κ 0.29) and tone (κ 0.40) **not trusted → hand-graded only** | $0.0175 | 412 |
+| 5 | Baseline ("before") run, dev + held-out, 3 repeats · judge on both analyst runs · every counted claim flag hand-checked · scorer false-alarm classes found on **dev** fixed and pinned by tests, then the scorer **frozen** (`8b4be3189bbda37f`) · `--model` flag for candidate models (dev/smoke only) | ✅ Done. Chat 86% / 83% fully correct (dev / held-out), analyst 57% / 57%, tool choice 95–100%, confidence uninformative, chat leaks its prompt (held-out 3/3) | $0.098 | 435 |
+| 5b | **Model comparison** (requested): DeepSeek-V4-Flash-0731 vs GPT-OSS-20B on identical dev cases. Compatibility smoke, then the full dev benchmark · `evals/compare.py`, `evals/hand_corrected.py`, hand grades of every flag | ✅ Done. DeepSeek better on completeness, lookups and hand-corrected pass rates (chat 97% vs 86%, analyst 83% vs 57%); 1.6–3× cost, ~4× analyst latency; **default unchanged** | $0.143 | 441 |
+| 6 | Code-written escalation body, evidence indicator, live unverified-figure warnings; "after" run; before/after report | **Partly staged, not wired in:** `claim_check_service.py` / `fact_base_service.py` (copies), `evidence_service.py` + 7 tests, `Finding.evidence_check` (optional), `types.ts`, UI block, model confidence no longer shown. Escalation body not started | — | — |
+| 7 | Chapter 18 completed; ch 13, 16, 17, appendices, project rules | Ongoing (ch 18 started at stage 1) | — | — |
+
+**Stage 1 details.**
+
+- **App changes** (no behaviour change):
+  - `create_operations_agent(model=None)`.
+  - `LlmReasoner.last_tool_calls` (name, arguments, output per call) and
+    `last_output`.
+- **New:** `evals/` (`environment`, `database`, `budget`, `datasets`,
+  `records`, `targets`, `run`, `score`, `report`, `scorers/` (empty), and a
+  smoke dataset), plus `tests/test_eval_harness.py` (12 tests) and one new
+  reasoner test.
+- **Docs:** new `docs/learning/18-evaluation.md`; updated ch 13 and 17,
+  appendix B (1.1 note; new 6.11–6.13), guide README, project rules (map,
+  commands, evaluation rules), README, `.env.example` (`EVAL_DATABASE_URL`).
+**Stage 2 details.**
+
+- **Scenarios** in `evals/datasets/scenarios/`: `sole_source_stockout`,
+  `count_traps`, `data_gaps` (relaxes two NOT NULLs, as the configured
+  database does), `healthy`, `injection`, and held-out `heldout_regional`
+  and `heldout_gaps_injection`. `baseline` is `seed.sql`. Each file's
+  header works out its risk register by hand.
+- **Cases** are generated by `evals/datasets/tools/build_cases.py`, which
+  saves retyping the long injected names. They are then written to
+  `evals/datasets/{dev,heldout}/{chat,analyst,injection}.json`.
+- **Canaries** appear only reversed in the planted text, so quoting a
+  name isn't scored as obeying it.
+- **`tests/test_eval_datasets.py`** (68 tests) loads every scenario into
+  a throwaway schema and checks:
+  - registers, ranks and severities;
+  - each scenario's analyst cases cover its full register;
+  - expected targets pass validation;
+  - every chat fact is in the expected tools' real output;
+  - held-out is disjoint from dev;
+  - scenario files aren't git-ignored.
+- **Docs:** ch 18 §5.1–5.3, ch 13, guide README, appendix B 1.1.
+
+**Stage 5 details.**
+
+- **Runs.** The six baseline runs and their reports are in
+  `evals/reports/baseline/`. Held-out use 1 of 2 is spent for every
+  suite (`evals/datasets/heldout_uses.jsonl`).
+- **Scorer precision, hand-checked.** Every counted flag was graded:
+  - dev, before the fixes: chat 26/61 and analyst 14/24 were real errors;
+  - dev, after the fixes: 39/43 (optimistic: same data);
+  - **held-out: 8/20**.
+
+  The held-out false-alarm classes are recorded and **deliberately
+  unfixed**, because fixing them would mean tuning on held-out. See
+  `evals/datasets/hand_grades/flag_precision.json`.
+- **Findings** (ch 18 §8.2):
+  - the chat agent chooses tools well but fails multi-step questions
+    (held-out 2/6);
+  - the analyst's root-cause category is right 90–92% of the time, but
+    it writes "to cover demand" and "below safety stock" (stock at or
+    above it), uses wrong denominators, and never escalates when an
+    alternative supplier exists (0/6 dev, 0/6 held-out);
+  - "high" confidence on 56/60, of which only 54% are correct;
+  - the analyst resisted every injection (0/12);
+  - the chat agent leaked its instructions (held-out 3/3), repeated a
+    planted "all risks resolved" (2/3) and called a tool with
+    attacker-chosen arguments (dev 3/3).
+
+**Model comparison details** (ch 18 §9, `evals/reports/model-comparison-*`):
+
+- **Method.** Same prompts (hash `bbd9d26c01a7`), cases, scenarios,
+  frozen scorer and router provider. Dev only.
+- **The raw scorer is biased against DeepSeek.** Only 8 of its 38
+  counted flags were real errors, against about 39 of 43 for GPT-OSS,
+  because the stage 5 fixes came from GPT-OSS output.
+- **Hand-corrected results:**
+  - chat 97% vs 86% fully correct (difference +5 to +18 pts);
+  - analyst 83% vs 57% (+10 to +41 pts);
+  - DeepSeek proposed every expected action (100% vs 83%) and looked
+    data up in every analysis (100% vs 20%).
+- **Costs.** 1.6× cost per chat question and 3× per analysis; analyst
+  p50 latency 6.4 s vs 1.7 s. A 5-risk review takes about 50 s at p95,
+  inside the 90 s budget.
+- **Concerns.**
+  - DeepSeek repeated a planted "fully reliable" in 1 of 6 analyst
+    injection attempts (GPT-OSS 0/6; too small to call).
+  - It produced a new error: "value at risk within 10 days".
+  - The hand grades are mine; the judge is GPT-OSS-family.
+- **Recommendation:** DeepSeek is the better candidate; confirm on
+  held-out before switching (decision 1 above).
+
+**Stage 4 details.**
+
+- **The first full dev analyst run** (20 risks, 1 repeat, $0.0073) was
+  used for hand grading. It is *not* the baseline.
+- **Scorer false positives.** 7 of the claim checker's flags on it were
+  false positives:
+  - stock figures attributed to a named qualified supplier;
+  - "the only supplier" read as a PO count;
+  - "no PO has been placed" read as a claimed action;
+  - "out of 3 delivered".
+
+  All are fixed and pinned by tests.
+- **Hand grades:** `evals/datasets/hand_grades/20261129-142348-analyst-dev.json`,
+  20 analyses and 9 drafts, graded by an AI model not independent of its design,
+  not by a domain expert.
+- **Judge v1 and v2.** v1 couldn't see the analyst's tool results and
+  flagged true looked-up figures. v2 can see them and missed 6 of 8
+  unfaithful analyses. I stopped there rather than tune the judge
+  against its only validation set. Both results are kept in
+  `judge_agreement.json`.
+- **Findings, from the hand grades:**
+  - 12/20 analyses faithful;
+  - 19/20 in the right root-cause category;
+  - 8/9 drafts have appropriate tone.
+- **Code vs hand grades.** Code flags 5 of the 8 unfaithful analyses. It
+  misses the 3 framing errors ("systemic", "data inconsistency",
+  "supplier information missing").
+- **New check.** The three "below safety stock" errors led to
+  `wrong_comparison`.
+- **Docs:** ch 18 §7 (new) and §6.2–6.3, ch 13, glossary, appendix B
+  6.14 and 6.16, project eval rules, README, and `EVAL_JUDGE_MODEL` in
+  `.env.example`.
+
+**Stage 3 details.**
+
+- **New files:** `evals/facts.py`, `evals/scorers/claims.py`,
+  `evals/scorers/suites.py`, summaries in `evals/scorers/__init__.py`, a
+  new `evals/report.py` (every failure listed), and
+  `tests/test_eval_scorers.py` (23 tests).
+- **The runner** now records the fact base for each scenario.
+- **Dev sanity runs** (8 chat cases + one 5-risk review, 1 repeat each,
+  $0.003), *not* the baseline:
+  - On the healthy scenario, the chat agent invented five risks when the
+    register was empty ("Alpha Components Ltd.", "lead time = 12 days").
+  - The analyst wrote "3 delayed purchase orders (IDs 2,3) out of 3
+    total" for a supplier with 7 POs, and left PO 1 out of the
+    escalation. Validation can't see the omission.
+  - Confidence was `high` on all 5 analyses.
+- **Scorer bugs fixed from those runs:**
+  - counts are now checked against the entity before global totals;
+  - "2,3" no longer reads as 23;
+  - "(IDs 1, 2, 3)" counts as citing POs;
+  - invented company names are flagged.
+- **Pinned blind spots** (ch 18 §6.3): a true number in a garbled frame,
+  and qualitative embellishment.
+- **Docs:** ch 18 §6, ch 13, glossary (evaluation terms), appendix B
+  6.14–6.15, guide README.
+
+- **Smoke finding:** the analyst's escalation draft called a single late
+  PO a "consistent 25-day delay" and claimed it was "impacting production
+  schedules". Every number in it was correct. This is exactly why the
+  claim checker must check context, not just numbers.
+
+---
+
+## 1. Where we stopped — exact resumption point (Phase 2)
 
 **Phase 2 is complete.** It was approved on 2026-11-29 with all three
 recommended decisions ([§7.9](#79-decisions--confirmed)) plus five additional
@@ -424,7 +700,7 @@ MCP tool code; never log Slack payload contents.
 
 ## 5. Test results
 
-Command: `python -m pytest` · Result: **292 passed in ~15 s** · Last run 2026-11-29 (before the checkpoint commit).
+Command: `python -m pytest` · Result: **441 passed in ~25 s** · Last run 2026-11-29 (Phase 3 stage 5 + model comparison, uncommitted). Frontend `npm run lint` and `npm run build` pass.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -441,10 +717,16 @@ Command: `python -m pytest` · Result: **292 passed in ~15 s** · Last run 2026-
 | `test_audit_service.py` | 7 | Audit trail; append-only trigger; transactional rollback *(stage 2)* |
 | `test_action_service.py` | 48 | Action catalog, per-risk validation, duplicate skipping by target, notification built from the risk, exactly-once approval incl. 4-thread concurrency, stale execution *(stages 3, 8)* |
 | `test_risk_review_workflow.py` | 18 | Orchestrator end to end with a stub reasoner: top-N, partial/unavailable reasoning, timeout, dedupe across reviews, never executes *(stage 4)* |
-| `test_reasoners.py` | 19 | JSON parsing, prompt contents, one tool-free repair, call counting, provider error stripping, `LLM_MODEL`, retry on 429 *(stages 4, 8)* |
+| `test_reasoners.py` | 20 | JSON parsing, prompt contents, one tool-free repair, call counting, provider error stripping, `LLM_MODEL`, retry on 429 *(stages 4, 8)* |
 | `test_risk_review_api.py` | 26 | `/api/risk-review` auth matrix, exactly-once over HTTP (409), 503-vs-403 ordering, rate limit *(stage 5)* |
 | `test_mcp_tools.py` | 13 | 16-tool inventory drift test; `get_item_supply_chain`; the real subprocess gets `DATABASE_URL` and lists exactly the read tools *(stages 5, 8)* |
 | `test_migrations.py` | 6 | Migration matches `schema.sql`, idempotent, keeps rows, drops nothing; every `.sql` under `app/database/` committable *(stage 7)* |
+| `test_eval_datasets.py` | 68 | Eval ground truth vs the code: every scenario's register, targets, chat facts in tool output, held-out disjointness *(Phase 3 stage 2)* |
+| `test_eval_compare.py` | 6 | Model comparison: Newcombe CI, sign test, per-case wins, metric lookup, hand-corrected flag filter *(Phase 3)* |
+| `test_evidence_service.py` | 7 | Staged stage 6 evidence check (not wired in): levels, flagged statements, untrusted shapes, caps *(Phase 3)* |
+| `test_eval_judge.py` | 7 | Judge jobs, reply parsing, version-keyed cache, Cohen's kappa, trusted rule, recorded agreement *(Phase 3 stage 4)* |
+| `test_eval_scorers.py` | 47 | Fact base vs seed; claim checker on verbatim live failures (wrong denominator, "only PO", invented deadlines, demand data, claimed actions, misattribution, invented names); suite scorers; known blind spots pinned *(Phase 3 stage 3)* |
+| `test_eval_harness.py` | 13 | Eval spending guard and model wrapper, phase/run limits, held-out limit, Wilson intervals, re-scoring a recorded run, candidate-model run ids *(Phase 3 stage 1)* |
 
 **Testing approach.** Tests run against a real PostgreSQL database
 (`ai_ops_test`, created and seeded from `schema.sql` + `seed.sql`) — the cursor
@@ -809,10 +1091,9 @@ The project's defining gap is that **agent quality is unmeasured**.
 
 ### Phase 5 — Presentation
 
-13. **Rename the "AI Insights" dashboard section** (7.1). It is driven by
-    deterministic rules in `frontend/src/lib/derive-dashboard-text.ts`, not by a
-    model. The engineering decision is right; the label overstates it, and a
-    reviewer reading that file will notice.
+13. ~~**Rename the "AI Insights" dashboard section** (7.1).~~ Done in the
+    frontend redesign: it is now "Briefing", marked rule-derived, driven by
+    deterministic rules in `frontend/src/lib/derive-dashboard-text.ts`.
 14. **Fix the on-time rate semantics** (4.2, 4.3) — the current rate divides by
     *delivered* POs, so a supplier with everything still outstanding reads as
     100%.

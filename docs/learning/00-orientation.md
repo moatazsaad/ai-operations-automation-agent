@@ -146,9 +146,9 @@ Browser (authenticated via cookie)
 ```
 
 Note what is **not** here: no LLM. Insights and recommended actions on the
-dashboard are computed in TypeScript from the fetched arrays. They are
-labelled "AI Insights" in the UI, but they are deterministic rules. That is an
-honest thing to say out loud — and a good example of *not* using a model where
+dashboard are computed in TypeScript from the fetched arrays. The UI labels
+them "Briefing — rule-derived" (they were once labelled "AI Insights"). That is
+an honest thing to say out loud — and a good example of *not* using a model where
 arithmetic suffices.
 
 ### 4.2 Natural-language question (the agent path)
@@ -318,7 +318,7 @@ public bundle. An `HttpOnly` cookie is held by the browser and unreadable by
 JavaScript, so there is no secret in the bundle at all. Chapter 11 covers the
 full reasoning and the CSRF consequence.
 
-### Why is the dashboard's "AI Insights" section not AI?
+### Why is the dashboard's briefing not AI?
 
 Counting overdue POs and ranking suppliers is arithmetic. Running it through
 an LLM would add latency, cost, and a hallucination risk to replace a

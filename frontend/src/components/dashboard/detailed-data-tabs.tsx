@@ -1,4 +1,5 @@
-// The 6-tab detailed data section, mirroring app/dashboard.py's tab order.
+// The six detailed data tables, one tab each, every one searchable,
+// sortable and exportable.
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,35 +23,45 @@ interface DetailedDataTabsProps {
 }
 
 export function DetailedDataTabs(props: DetailedDataTabsProps) {
+  const tabs = [
+    { value: "reorder", label: "Reorder Recommendations", rows: props.reorderRecommendations, empty: "No reorder recommendations." },
+    { value: "low-stock", label: "Low Stock", rows: props.lowStockItems, empty: "No low-stock items." },
+    { value: "delayed-pos", label: "Delayed POs", rows: props.delayedPurchaseOrders, empty: "No delayed purchase orders." },
+    {
+      value: "supplier-performance",
+      label: "Supplier Performance",
+      rows: props.supplierPerformance,
+      empty: "No supplier performance data.",
+    },
+    { value: "spend", label: "Spend by Supplier", rows: props.spendBySupplier, empty: "No spend data." },
+    {
+      value: "top-delayed",
+      label: "Top Delayed Suppliers",
+      rows: props.topDelayedSuppliers,
+      empty: "No delayed supplier severity data.",
+    },
+  ] as const;
+
   return (
     <Tabs defaultValue="reorder">
-      <TabsList className="flex-wrap h-auto">
-        <TabsTrigger value="reorder">Reorder Recommendations</TabsTrigger>
-        <TabsTrigger value="low-stock">Low Stock</TabsTrigger>
-        <TabsTrigger value="delayed-pos">Delayed POs</TabsTrigger>
-        <TabsTrigger value="supplier-performance">Supplier Performance</TabsTrigger>
-        <TabsTrigger value="spend">Spend by Supplier</TabsTrigger>
-        <TabsTrigger value="top-delayed">Top Delayed Suppliers</TabsTrigger>
-      </TabsList>
+      <div className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <TabsList className="h-auto w-max">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value} className="gap-2 px-3 py-1">
+              {tab.label}
+              <span className="figure rounded bg-foreground/[0.06] px-1 text-[0.6875rem] text-muted-foreground">
+                {tab.rows.length}
+              </span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </div>
 
-      <TabsContent value="reorder" className="mt-4">
-        <DataTable rows={props.reorderRecommendations} emptyMessage="No reorder recommendations." />
-      </TabsContent>
-      <TabsContent value="low-stock" className="mt-4">
-        <DataTable rows={props.lowStockItems} emptyMessage="No low-stock items." />
-      </TabsContent>
-      <TabsContent value="delayed-pos" className="mt-4">
-        <DataTable rows={props.delayedPurchaseOrders} emptyMessage="No delayed purchase orders." />
-      </TabsContent>
-      <TabsContent value="supplier-performance" className="mt-4">
-        <DataTable rows={props.supplierPerformance} emptyMessage="No supplier performance data." />
-      </TabsContent>
-      <TabsContent value="spend" className="mt-4">
-        <DataTable rows={props.spendBySupplier} emptyMessage="No spend data." />
-      </TabsContent>
-      <TabsContent value="top-delayed" className="mt-4">
-        <DataTable rows={props.topDelayedSuppliers} emptyMessage="No delayed supplier severity data." />
-      </TabsContent>
+      {tabs.map((tab) => (
+        <TabsContent key={tab.value} value={tab.value} className="mt-4">
+          <DataTable rows={tab.rows as object[]} emptyMessage={tab.empty} exportName={tab.value} />
+        </TabsContent>
+      ))}
     </Tabs>
   );
 }

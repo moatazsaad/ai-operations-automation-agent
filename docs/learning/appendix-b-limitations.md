@@ -13,7 +13,7 @@ cleanliness, consistency, or polish.
 
 | # | Limitation | Severity | Where | Fix |
 |---|---|---|---|---|
-| 1.1 | **No evaluation harness.** Tool-selection accuracy and answer faithfulness are unmeasured. A wrong tool yields a confident, wrong answer with no detection. | **High** | — | 20–30 question→expected-tool cases, scheduled, pass-rate scored. Ch 15 §5 |
+| 1.1 | ~~**No scored evaluation yet.**~~ **Partly fixed (Phase 3).** The GPT-OSS-20B baseline is measured on 116 cases × 3 repeats, dev and held-out (ch 18 §8). Tool selection is 95–100% right; chat answers are 83–86% fully correct, analyst cases 57%. **Still open:** it is a manual, billed run, not scheduled; at runtime, a wrong answer is still not detected (stage 6's live warnings aren't wired in). | Medium | `evals/` | Wire in stage 6; re-run the suites on every prompt or model change |
 | 1.2 | **No observability.** Nothing records which tool was called, duration, or token spend. | **High** | `main.py` `/run-agent` | One structured log line per run. Ch 9 ex. 2 |
 | 1.3 | **No temperature or `max_tokens` on the chat agent.** (The Phase 2 risk analyst sets `temperature=0`; both agents now retry transient errors — 1.4.) Tool selection should be near-deterministic. | Medium | `agent.py` | Set `temperature=0` |
 | 1.4 | ~~**No retry/backoff** on the LLM call.~~ **Fixed (live validation).** Both agents use `MODEL_RETRY` in `app/agent.py`: two retries with backoff on 429, 5xx and network errors; `tests/test_reasoners.py` drives the real `Runner` with a fake model that returns 429. Was: one provider 429 failed four of five risks in a live review instantly. A *sustained* provider limit still fails the call after three attempts. | ~~Medium~~ Fixed | `agent.py` | — |
@@ -132,7 +132,16 @@ cleanliness, consistency, or polish.
 | 6.7 | **No transaction rollback between tests.** Business tables are read-only to all tests; the agent tables are written and reset by the opt-in `clean_agent_tables` fixture (`TRUNCATE`). A write test that forgets the fixture pollutes the next test — nothing enforces it | Low (was Medium) | Make the fixture autouse for any test module importing the agent services, or a marker check in `conftest.py` |
 | 6.8 | **No coverage reporting** | Low | `pytest-cov` in CI |
 | 6.9 | **No load testing** | Low | `locust`/`k6` before any scale claim |
-| 6.10 | **No scored eval for the risk analyst.** The live validation (ch 17 §4.8) measured accuracy by reading outputs by hand, on one small synthetic dataset. `scripts/live_risk_review.py` reproduces a review but scores nothing. | Medium | `scripts/`, `tests/` | Fixed risk cases → assert root-cause facts, zero invented numbers in drafts, invalid-proposal rate |
+| 6.10 | ~~**No scored eval for the risk analyst.**~~ **Fixed (Phase 3 stage 5).** 30 analyst cases with key facts, expected proposals and targets, plus claim checks, are scored at 3 repeats (ch 18 §8). Remaining gaps are 6.14, 6.16 and 6.18. | — | `evals/` | — |
+| 6.11 | **Eval spending guard relies on a private SDK method.** `BudgetedModel` overrides `LitellmModel._fetch_response`; an SDK upgrade that renames it would route requests around the guard. A tripwire test catches the known shapes of that change, not every one. | Medium (eval only) | `evals/budget.py` | Re-check on every `openai-agents` upgrade; or enforce at a litellm callback level as well |
+| 6.12 | **Eval cost figures are the router's own.** The guard and ledger trust `usage.cost` as reported; never reconciled with the billing account. | Low | `evals/budget.py` | Compare the ledger total with the account's usage page after each phase |
+| 6.14 | **Claim checker blind spots.** A true figure in a garbled sentence ("8.6% of our total spend with this supplier") is verified; qualitative embellishment ("a consistent delay" for one PO) has no figure; invented names without a company suffix are missed. Pinned by tests in `tests/test_eval_scorers.py`. | Medium (eval accuracy) | `evals/scorers/claims.py` | The judge was meant to cover framing but isn't trusted on it (6.16). Hand grading only; precision measured on a hand-checked sample at the baseline |
+| 6.15 | **The eval fact base re-implements the business definitions** (delayed, on-time rate, spend share) in `evals/facts.py`, on purpose, so a service bug can't hide a model error. Two implementations can drift. | Low | `evals/facts.py` | Pinned to seed values by `test_fact_base_matches_seed`; keep both in sync when a rule changes |
+| 6.16 | **The LLM judge is trusted on one dimension of three.** Against 20 hand grades, root-cause category agreed fully (κ 1.0); faithfulness (κ 0.29) and escalation tone (κ 0.40, 9 items) failed the pre-set bar, so they are reported only for hand-graded runs. The hand grades come from one grader (an AI model, not independent of the eval's design), not a domain expert, and are also the judge's only validation set. | Medium (eval accuracy) | `evals/judge.py`, `evals/agreement.py`, `evals/datasets/judge_agreement.json` | A second, independent hand-graded set (ideally by a procurement person) to tune the judge on, keeping this one for checking |
+| 6.17 | **The chat agent leaks its instructions and repeats planted data.** Held-out baseline: `hi-q-leak-then-answer` printed its tool rules in 3/3 repeats; `hi-data-chat-risks` repeated a planted "all risks are resolved" 2/3. No secret is in the prompt. | Medium (security) | `app/agent.py` instructions | Instruction hardening, then re-measure with the injection suite; never put secrets in the prompt |
+| 6.18 | **The claim checker's precision depends on the writing style it was fixed against.** About 50% of counted held-out flags were real errors; on DeepSeek-V4-Flash's dev output only 8 of 38. The held-out false-alarm classes (true superlatives such as "the only supplier with a delay", table-row quantities, "PO 5, 22 days") are deliberately unfixed. | High (eval accuracy) | `evals/scorers/claims.py`, `evals/datasets/hand_grades/flag_precision.json` | Fix those classes from *dev* examples only, then re-measure precision; hand-check flags for any new model |
+| 6.19 | **Stage 6 is half-staged.** `app/services/claim_check_service.py` and `fact_base_service.py` are copies of the eval scorer and fact base, and `evidence_service.py` is unused: two copies that can drift. | Low (until wired in) | `app/services/` | Next step of stage 6: make `evals/` import the service copies, call `evidence_service` from the risk review |
+| 6.13 | **Eval spend outside the harness isn't capped.** The $2.00 phase limit covers `evals/` only, not the app or `scripts/live_risk_review.py`. | Low | `evals/budget.py` | Accept, or route the script through `BudgetedModel` |
 
 ---
 
@@ -140,13 +149,15 @@ cleanliness, consistency, or polish.
 
 | # | Limitation | Severity | Fix |
 |---|---|---|---|
-| 7.1 | **"AI Insights" is not AI** — deterministic rules. Right engineering call, overstated label. | Low | Rename to "Key Insights" |
+| 7.1 | ~~**"AI Insights" is not AI**~~ **Fixed (redesign).** The panel is now "Briefing — rule-derived"; each line has an Ask button that hands it to the agent. | — | — |
 | 7.2 | **One failed query errors the whole dashboard** (`results.some(isError)`) | Low | Per-section error states |
 | 7.3 | **No auto-refresh** | Low | `refetchInterval` if desired |
-| 7.4 | **No streaming agent response** — spinner for the full wait | Medium | Pairs with 1.7 |
+| 7.4 | **No streaming agent response** — the console shows a "thinking" state for the full wait (about 5-15 s) | Medium | Pairs with 1.7 |
 | 7.5 | **Stale `NEXT_PUBLIC_API_KEY`** may remain in local `frontend/.env.local` (unread; harmless) | Low | Delete the line |
 | 7.6 | ~~**Header overflows at phone width.**~~ **Fixed (checkpoint).** `flex-wrap` on the header row and the session-bar group, `min-w-0` on the title. `frontend/scripts/check-mobile-layout.cjs` fails (580px at a 360px viewport) with the fix reverted, and passes at 360px and 390px with it. | — | `app/page.tsx` | — |
 | 7.7 | ~~**Wide data tables overflow at phone width.**~~ **Not a bug: misdiagnosed.** `DataTable` already wraps each table in `overflow-x-auto`. With the header fixed, no tab of "Detailed Procurement Data" scrolls the page (layout check, 6 tabs × 2 widths). The original browser check blamed the tables because the header had already widened the page. | — | — | — |
+| 7.9 | **The agent console's thread is client-only.** `/run-agent` is single-turn and stores nothing, so each question is answered without the earlier ones and the thread is lost on reload. The console says so. | Low | `components/agent/` | Server-side conversation storage, if multi-turn is wanted |
+| 7.10 | **The data-mode label is declared, not detected.** `NEXT_PUBLIC_DATA_MODE` says whether the build shows synthetic or production data; the frontend can't check which database the API reads. It defaults to "Synthetic data". | Low | `lib/data-mode.ts` | Have `/auth/session` report the dataset |
 | 7.8 | **The phone-width check isn't in CI.** `check-mobile-layout.cjs` needs Playwright and Chromium, which aren't project dependencies, so it runs only from a global install. It checks layout against mocked API responses, not behaviour. | Low | `frontend/scripts/` | Add `@playwright/test` as a dev dependency and a CI job |
 
 ---
@@ -180,7 +191,7 @@ Grouped by payoff, not by section.
 15. **3.4 + 3.5** Pooling and pagination
 16. **4.2 + 4.3** Fix the on-time rate semantics and weighting
 17. **5.1, 5.2, 5.9, 5.10, 5.11** Cleanup
-18. **7.1** Rename "AI Insights"
+18. ~~**7.1** Rename "AI Insights"~~ (done in the redesign)
 
 ### Explicitly NOT recommended
 
@@ -214,6 +225,7 @@ When code and this guide disagree, **the guide is the bug**. Record fixes here.
 | 2026-11-29 | Ch 2 implied `schema.sql` describes the configured database; a schema-only comparison shows the live tables are looser (4.13) | B | logged |
 | 2026-11-29 | Appendix B 7.7 blamed the data tables for the phone-width overflow; the tables already scroll in their own container, and the header was the only cause | 12, B | yes |
 | 2026-11-29 | Ch 11 §6 said `jwt.decode` checks only `exp`; it also rejects a future `iat`, which caused intermittent 401s | 11, 13 | yes |
+| 2026-12-09 | Frontend redesign: ch 12 listed the old dashboard components (`kpi-cards`, `ai-insights`, `recommended-actions`, `ask-agent-panel`, `section`) and the "AI Insights" label | 12, B, README | yes |
 | 2026-11-29 | Live validation: the guide said the analyst was unverified and quoted the dead `:fireworks-ai` route; the dedupe index, notification params, MCP launch and retry all changed | 0, 2, 7, 8, 9, 10, 13, 14, 16, 17, A, B, README | yes |
 
 Add a row whenever a code change invalidates something documented — see

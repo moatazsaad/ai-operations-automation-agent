@@ -36,13 +36,13 @@ function summarize(detail: Record<string, unknown>): string {
 export function AuditTrail({ runId }: { runId: number }) {
   const { data, isLoading, isError } = useAuditEvents(runId);
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">Loading audit trail...</p>;
+  if (isLoading) return <div className="loading-block h-40 rounded-xl" aria-label="Loading audit trail" />;
   if (isError || !data) return <p className="text-sm text-destructive">Could not load the audit trail.</p>;
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-xl border border-hairline bg-surface">
       <table className="w-full text-left text-xs">
-        <thead className="bg-muted/50 text-muted-foreground">
+        <thead className="bg-muted/60 text-muted-foreground">
           <tr>
             <th className="px-3 py-2 font-medium">Time</th>
             <th className="px-3 py-2 font-medium">Event</th>
@@ -53,8 +53,8 @@ export function AuditTrail({ runId }: { runId: number }) {
         </thead>
         <tbody>
           {data.map((event) => (
-            <tr key={event.id} className="border-t align-top">
-              <td className="whitespace-nowrap px-3 py-2">{new Date(event.occurred_at).toLocaleTimeString()}</td>
+            <tr key={event.id} className="border-t border-hairline align-top">
+              <td className="figure whitespace-nowrap px-3 py-2">{new Date(event.occurred_at).toLocaleTimeString()}</td>
               <td className="whitespace-nowrap px-3 py-2">{EVENT_LABEL[event.event_type] ?? event.event_type}</td>
               <td className="whitespace-nowrap px-3 py-2">
                 {event.actor} <span className="text-muted-foreground">({event.actor_role})</span>

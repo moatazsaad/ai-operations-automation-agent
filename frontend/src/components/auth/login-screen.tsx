@@ -1,17 +1,25 @@
 // Sign-in screen shown instead of the dashboard when there's no session.
-// Credentials go straight to POST /auth/login; the server replies with an
-// HttpOnly cookie, so nothing sensitive is ever held in component state
-// beyond the moment of submission.
+// It is the first thing a visitor sees, so the left half says what the
+// product is; the right half signs in. Credentials go straight to POST
+// /auth/login; the server replies with an HttpOnly cookie, so nothing
+// sensitive is ever held in component state beyond the moment of submission.
 "use client";
 
 import { useState } from "react";
-import { Package, Loader2, LogIn } from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowRight, Database, ListOrdered, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { useLogin } from "@/hooks/use-session";
+import { DATA_MODE, DATA_MODE_LABEL } from "@/lib/data-mode";
+
+const CAPABILITIES = [
+  { icon: Database, text: "Live supplier, inventory and purchase-order data" },
+  { icon: ListOrdered, text: "Risks detected and ranked by fixed, auditable rules" },
+  { icon: Sparkles, text: "An AI agent that investigates through read-only tools" },
+  { icon: ShieldCheck, text: "Every proposed action waits for human approval" },
+];
 
 export function LoginScreen() {
   const [username, setUsername] = useState("");
@@ -25,28 +33,81 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-12">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight">
-            <Package className="h-6 w-6 text-[#2a78d6]" />
-            AI Procurement Control Tower
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sign in to view supplier performance, inventory risk, and spend.
+    <div className="grid grid-cols-1 min-h-dvh flex-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      {/* Story */}
+      <section className="relative overflow-hidden border-b border-hairline px-6 py-10 sm:px-10 lg:border-r lg:border-b-0 lg:px-14 lg:py-14">
+        <div aria-hidden="true" className="dot-grid pointer-events-none absolute inset-0" />
+        <div className="relative flex h-full flex-col">
+          <div className="flex items-center gap-2.5">
+            <LogoMark className="h-8 w-8" animated />
+            <span className="leading-none">
+              <span className="block text-sm font-semibold tracking-tight">Control Tower</span>
+              <span className="eyebrow mt-0.5 block !text-[0.5625rem] text-muted-foreground">AI Procurement</span>
+            </span>
+          </div>
+
+          <div className="my-auto max-w-xl py-12 lg:py-0">
+            <motion.h1
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="font-display text-[2.6rem] leading-[1.02] tracking-[-0.02em] text-balance sm:text-[3.5rem]"
+            >
+              AI Procurement Control Tower
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.08, duration: 0.5 }}
+              className="mt-5 text-base leading-relaxed text-muted-foreground"
+            >
+              Supplier delays, stock-outs and spend in one place - with an operations agent you can question in
+              plain English, and a risk review that proposes actions for a person to approve.
+            </motion.p>
+            <ul className="mt-8 space-y-3">
+              {CAPABILITIES.map(({ icon: Icon, text }, i) => (
+                <motion.li
+                  key={text}
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.15 + i * 0.07 }}
+                  className="flex items-center gap-3 text-sm"
+                >
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface">
+                    <Icon className="size-3.5" />
+                  </span>
+                  {text}
+                </motion.li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            FastAPI · PostgreSQL · MCP · Next.js — {DATA_MODE_LABEL[DATA_MODE].short.toLowerCase()}
           </p>
         </div>
-        <ThemeToggle />
-      </div>
+      </section>
 
-      <Card>
-        <CardContent className="pt-6">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <label htmlFor="username" className="text-sm font-medium">
-                Username
-              </label>
-              <Input
+      {/* Sign in */}
+      <section className="relative flex items-center justify-center px-6 py-12 sm:px-10">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1, duration: 0.5 }}
+          className="w-full max-w-sm"
+        >
+          <h2 className="text-xl font-semibold tracking-tight">Sign in</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Use an operator or demo account. Demo accounts can explore everything but can&apos;t run operational
+            actions.
+          </p>
+
+          <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+            <Field label="Username" htmlFor="username">
+              <input
                 id="username"
                 name="username"
                 autoComplete="username"
@@ -54,14 +115,11 @@ export function LoginScreen() {
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={isPending}
                 required
+                className={INPUT}
               />
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="password" className="text-sm font-medium">
-                Password
-              </label>
-              <Input
+            </Field>
+            <Field label="Password" htmlFor="password">
+              <input
                 id="password"
                 name="password"
                 type="password"
@@ -70,29 +128,48 @@ export function LoginScreen() {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isPending}
                 required
+                className={INPUT}
               />
-            </div>
+            </Field>
 
             {isError && (
-              <Alert variant="destructive">
-                <AlertDescription>{error.message}</AlertDescription>
-              </Alert>
+              <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-sm text-destructive">
+                {error.message}
+              </p>
             )}
 
-            <Button type="submit" className="w-full" disabled={isPending}>
+            <Button type="submit" size="lg" className="group h-10 w-full" disabled={isPending}>
               {isPending ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Signing in...
+                  <Loader2 className="animate-spin" /> Signing in...
                 </>
               ) : (
                 <>
-                  <LogIn className="h-4 w-4" /> Sign in
+                  Sign in <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
                 </>
               )}
             </Button>
           </form>
-        </CardContent>
-      </Card>
+
+          <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
+            Your session is an HttpOnly cookie - this page never stores your password or a token.
+          </p>
+        </motion.div>
+      </section>
+    </div>
+  );
+}
+
+const INPUT =
+  "h-10 w-full rounded-lg border border-input bg-surface px-3 text-sm outline-none transition-shadow focus:border-primary/50 focus:ring-3 focus:ring-primary/15 disabled:opacity-60";
+
+function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="text-sm font-medium">
+        {label}
+      </label>
+      {children}
     </div>
   );
 }

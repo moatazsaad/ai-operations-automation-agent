@@ -133,16 +133,15 @@ A Next.js dashboard (`frontend/`) - TypeScript, Tailwind CSS, shadcn/ui, Rechart
 
 Dashboard sections include:
 
-- Executive KPI cards
-- AI-generated insights
-- Recommended actions
-- Spend by supplier chart
-- Supplier on-time delivery chart
-- Delayed purchase order chart
-- Inventory risk chart
-- Detailed procurement tables
-- Weekly report generation button
-- Natural-language question box connected to FastAPI
+- Operations agent console at the top: suggested questions, Markdown answers, and an Ask button on dashboard lines that hands them to the agent
+- Executive KPI panel
+- Rule-derived briefing and grouped recommended actions
+- AI risk review: risk register, AI findings, approve/reject, audit trail
+- Supplier risk map (on-time rate vs spend) with a watch list
+- Spend, on-time delivery, delayed PO, inventory risk and delay severity charts
+- Detailed procurement tables with search, sorting and CSV export
+- Weekly report generation (operators)
+- Light and dark themes; a "Synthetic data" label unless the build sets `NEXT_PUBLIC_DATA_MODE=production`
 
 ---
 
@@ -499,7 +498,8 @@ frontend/                     # Next.js dashboard (live at aiops.moatazai.com)
 ├── src/
 │   ├── app/                  # page, layout, providers
 │   ├── components/auth/      # login screen, auth gate, session bar
-│   ├── components/dashboard/ # KPI cards, charts, tabs, ask-agent panel, etc.
+│   ├── components/agent/     # agent console, its context, the hero
+│   ├── components/dashboard/ # KPI panel, briefing, charts, tables, report
 │   ├── lib/                  # API client, types, palette, derived-text logic
 │   └── hooks/                # TanStack Query hooks (metrics + session)
 │
@@ -602,6 +602,24 @@ the test database and print its measurements:
 ```bash
 python -m scripts.live_risk_review --approve
 ```
+
+The LLM evaluation harness (`evals/`, see
+`docs/learning/18-evaluation.md`) uses a separate `ai_ops_eval` database,
+derived from `DATABASE_URL` like the test database; set
+`EVAL_DATABASE_URL` to use another. It makes real model calls, capped at
+$0.50 per run and $2.00 in total. The optional LLM judge uses
+`EVAL_JUDGE_MODEL` (default `gpt-oss-120b`):
+
+```bash
+python -m evals.run --suite chat --split smoke --repeats 1 --run-limit 0.05
+python -m evals.judge evals/runs/<run_id> --run-limit 0.10
+# Evaluate another model for one run only; the default model is unchanged:
+python -m evals.run --suite chat --split dev --run-limit 0.25 --model huggingface/deepseek-ai/DeepSeek-V4-Flash-0731
+python -m evals.compare --a <runs...> --b <runs...>
+```
+
+Results so far, including a GPT-OSS-20B vs DeepSeek-V4-Flash comparison,
+are in `evals/reports/` and chapter 18.
 
 `COOKIE_SECURE=false` is required for local HTTP development only - otherwise
 the browser refuses to send the session cookie over `http://`. Leave it `true`

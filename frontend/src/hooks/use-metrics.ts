@@ -42,6 +42,8 @@ export function useDashboardMetrics() {
     isLoading: results.some((r) => r.isLoading),
     // True if any single query failed.
     isError: results.some((r) => r.isError),
+    // Retries only the requests that failed; the rest stay cached.
+    retryFailed: () => results.filter((r) => r.isError).forEach((r) => void r.refetch()),
   };
 }
 

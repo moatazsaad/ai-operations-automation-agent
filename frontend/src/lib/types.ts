@@ -118,7 +118,26 @@ export interface Risk {
 export interface RiskAnalysis {
   root_cause: string;
   evidence: string[];
+  // The model's own rating. Returned for the audit trail and the eval, but
+  // not shown: it didn't track correctness (ch 18). EvidenceCheck is shown.
   confidence: "low" | "medium" | "high";
+}
+
+export type EvidenceLevel = "conflicting" | "limited" | "checked";
+
+export interface FlaggedStatement {
+  where: string;
+  text: string;
+  status: string;
+  sentence: string;
+}
+
+export interface EvidenceCheck {
+  level: EvidenceLevel;
+  reasons: string[];
+  figures_checked: number;
+  flagged: FlaggedStatement[];
+  flagged_total: number;
 }
 
 export type AnalysisStatus = "analyzed" | "failed" | "skipped" | "not_selected";
@@ -130,6 +149,8 @@ export interface Finding {
   analysis: RiskAnalysis | null;
   analysis_error: string | null;
   proposed_action_ids: number[];
+  // null for reviews stored before the check existed.
+  evidence_check: EvidenceCheck | null;
 }
 
 export type RunStatus = "running" | "completed" | "failed";

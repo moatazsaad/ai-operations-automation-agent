@@ -21,19 +21,20 @@ export function ThemeToggle() {
   useEffect(() => setMounted(true), []);
 
   if (!mounted) {
-    return <Button variant="outline" size="icon" disabled className="opacity-0" />;
+    return <Button variant="ghost" size="icon-sm" disabled className="opacity-0" aria-hidden="true" />;
   }
 
   const isDark = resolvedTheme === "dark";
 
   return (
     <Button
-      variant="outline"
-      size="icon"
+      variant="ghost"
+      size="icon-sm"
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={isDark ? "Light mode" : "Dark mode"}
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
-      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      {isDark ? <Sun /> : <Moon />}
     </Button>
   );
 }

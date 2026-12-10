@@ -54,7 +54,11 @@ export function ActionCard({ action, canDecide }: { action: RiskAction; canDecid
   }
 
   return (
-    <div className="rounded-lg border bg-card px-4 py-3 text-sm">
+    <div
+      className={`rounded-xl border px-4 py-3 text-sm ${
+        action.status === "proposed" ? "border-primary/30 bg-primary/[0.04]" : "border-hairline bg-background/60"
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <ActionStatusBadge status={action.status} />
@@ -136,7 +140,11 @@ function ActionDetails({ action }: { action: RiskAction }) {
     case "escalate_supplier_delay":
       return (
         <div className="mt-2 rounded-md border bg-muted/40 px-3 py-2">
-          <p className="text-xs text-muted-foreground">Draft to {text(p.supplier_name)}</p>
+          <p className="text-xs text-muted-foreground">
+            Draft to {text(p.supplier_name)} ·{" "}
+            {/* Escalations proposed before stage 6 have no request and a model-written body. */}
+            {p.request ? "written by the system from the purchase order data" : "written by the AI model"}
+          </p>
           <p className="mt-1 font-medium">{text(p.subject)}</p>
           <p className="mt-1 whitespace-pre-wrap">{text(p.body)}</p>
         </div>

@@ -388,8 +388,9 @@ approval gate and dedupe, but not its error branch.
 **8. No connection pooling, no pagination.** One connection per query; list
 endpoints return everything.
 
-**9. "AI Insights" isn't AI.** It's deterministic derivation — which is the
-right engineering call, but the label overstates it.
+**9. The briefing used to be labelled "AI Insights".** It's deterministic
+derivation — the right engineering call, but the old label overstated it. The
+redesign renamed it "Briefing — rule-derived" (appendix B 7.1).
 
 ---
 

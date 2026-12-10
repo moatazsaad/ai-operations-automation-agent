@@ -3,17 +3,18 @@
 // every request would 401.
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
 import { LoginScreen } from "@/components/auth/login-screen";
+import { LogoMark } from "@/components/brand/logo-mark";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { isLoading, isAuthenticated } = useSession();
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center py-24">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 py-24" role="status">
+        <LogoMark className="h-10 w-10" animated />
+        <span className="eyebrow text-muted-foreground">Connecting to the control tower</span>
       </div>
     );
   }

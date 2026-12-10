@@ -52,28 +52,36 @@ extra instruction files in this folder.
 frontend/src/
 ├── app/
 │   ├── layout.tsx                 html shell + Providers
-│   ├── providers.tsx              QueryClientProvider + ThemeProvider
-│   ├── page.tsx                   AuthGate → Dashboard
-│   └── globals.css
+│   ├── providers.tsx              QueryClient + ThemeProvider + MotionConfig
+│   ├── page.tsx                   AuthGate → AgentProvider → Dashboard
+│   └── globals.css                design tokens (light + dark), @utility classes
 ├── components/
+│   ├── agent/
+│   │   ├── agent-context.tsx      AgentProvider / useAgent: the one agent thread
+│   │   ├── agent-console.tsx      the console: suggestions, answers, composer
+│   │   └── hero.tsx               headline, console, "how it works" pipeline
 │   ├── auth/
 │   │   ├── auth-gate.tsx          login screen or dashboard
 │   │   ├── login-screen.tsx       the form
 │   │   └── session-bar.tsx        who's signed in + sign out
+│   ├── brand/logo-mark.tsx        the radar mark
+│   ├── shell/
+│   │   ├── top-bar.tsx            sticky nav with scroll-spy, data-mode pill
+│   │   └── section-shell.tsx      numbered section header
 │   ├── dashboard/
-│   │   ├── kpi-cards.tsx          5 headline numbers
-│   │   ├── ai-insights.tsx        derived insight list
-│   │   ├── recommended-actions.tsx derived action list
-│   │   ├── procurement-analytics.tsx  5 charts
+│   │   ├── kpi-panel.tsx          5 headline figures
+│   │   ├── briefing.tsx           rule-derived briefing + recommended actions
+│   │   ├── data-quality-notice.tsx
+│   │   ├── procurement-analytics.tsx  risk map, watch list, 5 charts
 │   │   ├── charts/
+│   │   │   ├── chart-kit.tsx      shared axis, tooltip, tick, empty state
+│   │   │   ├── supplier-risk-map.tsx  on-time rate vs spend scatter
 │   │   │   ├── top-n-bar-chart.tsx
 │   │   │   └── delay-severity-chart.tsx
 │   │   ├── detailed-data-tabs.tsx 6 tabs of tables
-│   │   ├── data-table.tsx
-│   │   ├── ask-agent-panel.tsx    the NL question box
+│   │   ├── data-table.tsx         search, sort, CSV export
 │   │   ├── generate-report-button.tsx
 │   │   ├── animated-counter.tsx
-│   │   ├── section.tsx
 │   │   └── skeletons.tsx
 │   ├── risk/                      Phase 2 — "AI Risk Review" section
 │   │   ├── risk-review-section.tsx  tabs: register / AI review / audit trail
@@ -83,13 +91,16 @@ frontend/src/
 │   │   └── risk-badges.tsx          severity, stockout vs low stock, status
 │   └── ui/                        shadcn-style primitives
 ├── hooks/
-│   ├── use-metrics.ts             6 parallel queries + 2 mutations
+│   ├── use-metrics.ts             parallel queries + 2 mutations, retryFailed
 │   ├── use-risk-review.ts         register, runs, audit + start/decide mutations
-│   └── use-session.ts             session query + login/logout
+│   ├── use-session.ts             session query + login/logout
+│   └── use-active-section.ts      scroll-spy for the top bar
 └── lib/
     ├── api.ts                     typed client, error classes
     ├── types.ts                   mirrors the Pydantic models
-    ├── derive-dashboard-text.ts   KPIs, insights, actions
+    ├── derive-dashboard-text.ts   KPIs, briefing, grouped actions
+    ├── markdown.tsx               safe Markdown subset for agent answers
+    ├── data-mode.ts               NEXT_PUBLIC_DATA_MODE → "Synthetic data" label
     ├── colors.ts                  CVD-safe chart palette
     ├── format.ts, clean-column-name.ts, utils.ts
 ```
@@ -148,6 +159,13 @@ Three deliberate choices:
    `.catch(() => undefined)` means a 403 without a JSON body still yields a
    usable error.
 3. **429 gets human phrasing** instead of a bare status.
+4. **A 401 from `/auth/login` is not an expired session.** It's a wrong
+   password, so the login form shows the server's `detail` ("Invalid
+   username or password") instead of raising `UnauthorizedError`.
+5. **Network failures get words.** `fetch` rejects with a bare
+   `TypeError: Failed to fetch` when the server can't be reached; the `send()`
+   wrapper turns that into "Can't reach the server. Check your connection and
+   try again."
 
 `fetch` only rejects on network failure, so `res.ok` must be checked
 explicitly — a 500 is a *resolved* promise. That's why every wrapper checks it.
@@ -319,6 +337,25 @@ Analytics". Three tabs:
 | AI review #N | `GET /api/risk-review/runs/{id}` — the latest run | Its analyses, yes |
 | Audit trail | `GET /api/risk-review/audit?run_id=` | No |
 
+**What an analysis shows (Phase 3).** The root cause and evidence. The
+model's own confidence is no longer rendered: the eval found it said
+"high" for wrong analyses as readily as for right ones (ch 18 §8.2). In
+its place, `EvidenceCheckNote` in `risk-review-section.tsx` renders a
+code-computed `evidence_check`:
+
+- an `EvidenceBadge` reading "Conflicts with data", "Partly checked" or
+  "Figures checked";
+- the reasons;
+- a "Check before approving" list of flagged statements.
+
+The field is optional (`Finding.evidence_check: EvidenceCheck | null` in
+`types.ts`, mirroring `risk_models.EvidenceCheck`). **The backend doesn't
+fill it yet** (stage 6, ch 18 §13), so today nothing renders in that
+place. Model text in the list is plain React text, so it is escaped. The
+action card labels an escalation draft "written by the AI model" unless
+its params carry the stage 6 `request` field, which only system-written
+drafts will have.
+
 Role handling follows the report button's pattern, extended to actions:
 
 - **"Run AI risk review"** renders only for the operator; demo sees
@@ -440,14 +477,22 @@ const worst = data.topDelayedSuppliers[0];
 A nice instance of a theme from chapter 3: ranking lives in SQL, and every
 consumer — dashboard *and* agent — respects it rather than re-deriving it.
 
-### "AI Insights" is not AI
+### The briefing is rules, and says so
 
-The section labelled *AI Insights* is `buildInsights()` — deterministic
-if-statements over counts and `[0]` elements. Same for *Recommended Actions*.
+The *Briefing* panel is `buildInsights()` — deterministic if-statements over
+counts and `[0]` elements. Same for *Recommended actions* (`buildActions()`,
+which groups them into reorder / safety stock / follow up / supplier review).
+The panel is labelled "rule-derived", not AI.
+
+It used to be labelled *AI Insights*, which overstated it (appendix B 7.1).
+The redesign renamed it. What is AI is one click away: every briefing line
+has an **Ask** button that sends a prepared question to the operations agent,
+and the answer appears in the console at the top of the page. So the page
+keeps the split honest — rules produce the figures, the agent investigates
+them on request.
 
 Be straightforward about this in an interview: it's rule-based derivation, and
-that's the right engineering call (chapter 0 §7). The UI label overstates it,
-which is a fair criticism — "Key Insights" would be accurate. Appendix B.
+that's the right engineering call (chapter 0 §7).
 
 ### Two known caveats
 
@@ -501,16 +546,51 @@ One palette, documented as colourblind-safe, with a fixed semantic assignment
 meaning across five charts is what lets someone scan the section without
 re-reading legends.
 
-Five charts: four top-10 horizontal bars (`TopNBarChart`) plus a grouped bar
-chart comparing average versus max days delayed (`DelaySeverityChart`).
+The analytics section opens with a **supplier risk map**
+(`SupplierRiskMap`): on-time rate on x, spend on y, bubble size = delayed POs,
+with the mean rate and median spend drawn as reference lines. The shaded
+quadrant (high spend, below-average delivery) is the watch list shown beside
+it. Suppliers with no delivered POs are left off the map, because their 0%
+rate means "unknown", not "always late" (§7 caveat). Below it: four top-10
+horizontal bars (`TopNBarChart`) and a grouped bar chart comparing average
+versus max days delayed (`DelaySeverityChart`). `chart-kit.tsx` holds the
+shared tooltip, axis ticks (truncated, full name in a `title`) and empty
+state, so all six charts read as one system in light and dark.
 
-`KpiCards` uses `motion` for a staggered entrance and `AnimatedCounter` to
-count values up — which is why `computeKpis` returns **raw numbers rather than
-formatted strings**, with formatters passed separately:
+`KpiPanel` uses `AnimatedCounter` to count values up — which is why
+`computeKpis` returns **raw numbers rather than formatted strings**, with
+formatters passed separately. `MotionConfig reducedMotion="user"` in
+`providers.tsx` turns these animations off for anyone who asked their OS for
+reduced motion.
 
-```ts
-{ label: "Total Procurement Spend", value: props.totalSpend, formatter: formatMoney, ... }
-```
+### The agent console
+
+The agent is the first thing on the page. `AgentProvider` (in
+`agent-context.tsx`) holds the thread, so the console, the briefing's **Ask**
+buttons and the analytics watch list all send questions to the same place.
+It's a client-side list only: `/run-agent` is single-turn and stores nothing,
+so each question is answered on its own and the thread is gone on reload. The
+console says so under the composer. One question runs at a time.
+
+Answers come back as Markdown. `lib/markdown.tsx` renders a small subset
+(headings, lists, tables, bold/italic/code) as React elements — never
+`innerHTML` — so a model answer can't inject markup into the page.
+
+### Synthetic versus production data
+
+The frontend can't tell which database the API reads, so the build declares
+it: `NEXT_PUBLIC_DATA_MODE` (`lib/data-mode.ts`). Anything other than
+`production` is labelled **Synthetic data**, in the top bar, under the hero
+and in the footer. Defaulting to "synthetic" means a build that forgets the
+variable never presents demo figures as real ones. It's a label, not a secret,
+so it's fine in the public bundle.
+
+### Tables
+
+`DataTable` adds a search box, sortable headers (missing values always sort
+last), a row count and **Export CSV**. The export prefixes any cell starting
+with `= + - @` with a `'`, so a spreadsheet won't run it as a formula
+(CSV injection).
 
 ---
 
@@ -524,7 +604,8 @@ graph TB
     LS --> UL[useLogin]
     D --> SB[SessionBar] --> UO[useLogout]
     D --> UM[useDashboardMetrics]
-    D --> AAP[AskAgentPanel] --> UA[useAskAgent]
+    D --> AP[AgentProvider] --> UA[useAskAgent]
+    AP --> AC[AgentConsole / Briefing Ask / watch list]
     D --> GRB[GenerateReportButton] --> UG[useGenerateReport]
     UL --> API[lib/api.ts]
     UO --> API
@@ -532,7 +613,7 @@ graph TB
     UA --> API
     UG --> API
     API -->|fetch + credentials include| BE[FastAPI]
-    UM --> DER[derive-dashboard-text.ts] --> KPI[KpiCards / AiInsights / RecommendedActions]
+    UM --> DER[derive-dashboard-text.ts] --> KPI[KpiPanel / Briefing]
 ```
 
 Single direction: components → hooks → `api.ts` → backend. No component calls
@@ -741,15 +822,15 @@ report leaks a PDF. The alternative would be S3 with pre-signed URLs, which
 removes the problem entirely because the signed URL carries its own
 authorization.
 
-**Q: The section is labelled "AI Insights" but there's no AI in it. Explain.**
+**Q: The briefing used to be labelled "AI Insights" but there's no AI in it. Explain.**
 
 A: It's rule-based derivation — counting overdue POs, taking the top element
-of a server-sorted array, and formatting sentences. I'd defend the engineering
-decision and criticise the label. Running arithmetic through an LLM would add
-latency, cost, and hallucination risk to replace a `reduce()`, so determinism
-is right here; the agent is reserved for genuinely open-ended questions
-nobody wrote a query for. But the label overstates what it is, and "Key
-Insights" would be honest. That's on my list to change.
+of a server-sorted array, and formatting sentences. Running arithmetic through
+an LLM would add latency, cost, and hallucination risk to replace a
+`reduce()`, so determinism is right here; the agent is reserved for genuinely
+open-ended questions nobody wrote a query for. The old label overstated it, so
+I renamed it "Briefing — rule-derived" and put an **Ask** button on each line
+that hands it to the agent. Rules give the figure; the agent explains it.
 
 **Q: What's the weakest part of the frontend?**
 
@@ -775,7 +856,7 @@ schema.
 - [ ] I can explain why the auth gate is UX rather than a control
 - [ ] I can explain the blob-URL PDF flow and the revoke requirement
 - [ ] I can explain why the PDF fetch belongs in `useQuery`, not a `useEffect`
-- [ ] I know "AI Insights" is deterministic, and can defend that while criticising the label
+- [ ] I know the briefing is deterministic, and why it was relabelled from "AI Insights"
 - [ ] I can name the `avgOnTime` weighting caveat
 - [ ] I know there are no frontend tests and which I'd write first
 
