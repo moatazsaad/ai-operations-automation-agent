@@ -32,9 +32,17 @@ export const SUGGESTED_QUESTIONS: { prompt: string; icon: LucideIcon }[] = [
   { prompt: "Generate weekly operations report", icon: FileText },
 ];
 
+// The report tool is a write tool, withheld from read-only sessions (they
+// generate the report from the Reports section instead).
+const READ_ONLY_SUGGESTIONS: { prompt: string; icon: LucideIcon }[] = [
+  ...SUGGESTED_QUESTIONS.slice(0, -1),
+  { prompt: "Which suppliers account for the most procurement spend?", icon: FileText },
+];
+
 export function AgentConsole() {
   const { thread, isPending, ask, retry, clear } = useAgent();
   const { isOperator } = useSession();
+  const suggestions = isOperator ? SUGGESTED_QUESTIONS : READ_ONLY_SUGGESTIONS;
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -94,7 +102,7 @@ export function AgentConsole() {
         aria-busy={isPending}
       >
         {thread.length === 0 ? (
-          <EmptyState onPick={(prompt) => submit(prompt)} disabled={isPending} />
+          <EmptyState suggestions={suggestions} onPick={(prompt) => submit(prompt)} disabled={isPending} />
         ) : (
           <ol className="space-y-6">
             <AnimatePresence initial={false}>
@@ -110,7 +118,7 @@ export function AgentConsole() {
       <div className="border-t border-hairline bg-background/40 px-3 pt-2.5 pb-3 sm:px-4">
         {thread.length > 0 && (
           <div className="scrollbar-none -mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1">
-            {SUGGESTED_QUESTIONS.map(({ prompt }) => (
+            {suggestions.map(({ prompt }) => (
               <button
                 key={prompt}
                 type="button"
@@ -167,7 +175,15 @@ export function AgentConsole() {
   );
 }
 
-function EmptyState({ onPick, disabled }: { onPick: (prompt: string) => void; disabled: boolean }) {
+function EmptyState({
+  suggestions,
+  onPick,
+  disabled,
+}: {
+  suggestions: { prompt: string; icon: LucideIcon }[];
+  onPick: (prompt: string) => void;
+  disabled: boolean;
+}) {
   return (
     <div className="flex min-h-full flex-col justify-center">
       <p className="font-display text-[1.75rem] leading-tight tracking-tight sm:text-[2rem]">
@@ -178,13 +194,13 @@ function EmptyState({ onPick, disabled }: { onPick: (prompt: string) => void; di
         and cites the figures it finds.
       </p>
       <ul className="mt-6 grid gap-2 sm:grid-cols-2">
-        {SUGGESTED_QUESTIONS.map(({ prompt, icon: Icon }, index) => (
+        {suggestions.map(({ prompt, icon: Icon }, index) => (
           <motion.li
             key={prompt}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15 + index * 0.05, duration: 0.3 }}
-            className={index === SUGGESTED_QUESTIONS.length - 1 ? "sm:col-span-2" : ""}
+            className={index === suggestions.length - 1 ? "sm:col-span-2" : ""}
           >
             <button
               type="button"

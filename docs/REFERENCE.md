@@ -354,7 +354,8 @@ Implementation lives in `app/security.py` and `app/routers/auth.py`.
 | Service / automation (cron, scripts) | `X-API-Key: $APP_API_KEY` | Operator-level. A true server-side-only secret. |
 | Operator | Session cookie, `role=operator` | Full access, including report generation. |
 | Demo | Session cookie, `role=demo` | Read-only: metrics, existing reports, and agent questions. |
-| Anonymous | none | Only `GET /` and `POST /auth/login`. |
+| Guest (`PUBLIC_DEMO=true` only) | Session cookie from `POST /auth/guest`, `role=demo` | The demo role, without a password, plus generating the operations report. |
+| Anonymous | none | Only `GET /`, `POST /auth/login`, and `POST /auth/guest` when `PUBLIC_DEMO=true`. |
 
 Everything else - all of `/api/metrics/*`, `/run-agent`,
 `/generate-operations-report`, `/generate-report`, and `/reports/{filename}` -
@@ -563,6 +564,7 @@ AUTH_USERNAME=operator
 AUTH_PASSWORD_HASH=         # python -m scripts.hash_password
 DEMO_USERNAME=demo          # optional read-only account
 DEMO_PASSWORD_HASH=
+PUBLIC_DEMO=false           # true = passwordless read-only guest (public demo only)
 SESSION_TTL_MINUTES=480
 COOKIE_SECURE=true          # set false ONLY for local HTTP dev
 

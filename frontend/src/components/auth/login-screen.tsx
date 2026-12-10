@@ -11,7 +11,7 @@ import { ArrowRight, Database, ListOrdered, Loader2, ShieldCheck, Sparkles } fro
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LogoMark } from "@/components/brand/logo-mark";
-import { useLogin } from "@/hooks/use-session";
+import { setWantsOperatorSignIn, useGuestSession, useLogin, useSession } from "@/hooks/use-session";
 import { DATA_MODE, DATA_MODE_LABEL } from "@/lib/data-mode";
 
 const CAPABILITIES = [
@@ -25,6 +25,8 @@ export function LoginScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const { mutate, isPending, isError, error } = useLogin();
+  const { guestAvailable } = useSession();
+  const guest = useGuestSession();
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -150,6 +152,23 @@ export function LoginScreen() {
               )}
             </Button>
           </form>
+
+          {guestAvailable && (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="mt-3 h-10 w-full"
+              disabled={guest.isPending}
+              onClick={() => {
+                setWantsOperatorSignIn(false);
+                guest.mutate();
+              }}
+            >
+              {guest.isPending ? <Loader2 className="animate-spin" /> : null}
+              Back to the public demo
+            </Button>
+          )}
 
           <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
             Your session is an HttpOnly cookie - this page never stores your password or a token.

@@ -585,6 +585,25 @@ might coax the agent into calling the tool. Chapter 8 §3 covers the precise
 limits of the filter (client-side, defends against the model not against buggy
 code) — which is exactly why both exist.
 
+### The public demo: a guest is the demo role (`PUBLIC_DEMO`)
+
+The live site is a public portfolio demo on synthetic data, so
+`PUBLIC_DEMO=true` lets anyone in without a password: `POST /auth/guest`
+issues an ordinary session cookie for the subject `guest` with
+`role=demo`. Nothing new is trusted, because both layers above key on the
+role, not the account. A guest gets the same 403s and the same read-only MCP
+connection as the demo account.
+
+There is one widening, and it's deliberate: `require_report_generation`
+lets the demo role call `/generate-operations-report` while the flag is on,
+so visitors can download the report. The report is built by code from the
+same service functions as the dashboard, and its rate limit (6/min, 100/day
+per IP) bounds the disk it can fill. The sales report, the risk review and
+every action decision stay operator-only.
+
+The cost of opening the site is the LLM: anyone can ask the agent, bounded
+only by the per-IP limit on `/run-agent` (10/min, 300/day). Appendix B 7.11.
+
 ### The same layers, applied to the risk review (Phase 2)
 
 The risk review adds the riskiest capability in the system — a model whose

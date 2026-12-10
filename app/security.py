@@ -97,6 +97,22 @@ def jwt_secret() -> str | None:
     return os.getenv("JWT_SECRET")
 
 
+# Subject of the passwordless session PUBLIC_DEMO hands out.
+GUEST_SUBJECT = "guest"
+
+
+def public_demo_enabled() -> bool:
+    """PUBLIC_DEMO=true opens the dashboard to anyone, as a read-only guest.
+
+    For a public portfolio demo on synthetic data. A visitor gets a demo-role
+    session without a password (POST /auth/guest), and that role may also
+    generate the operations report. Everything else the demo role can't do
+    stays blocked: starting a risk review, deciding actions, the sales report
+    and every write tool behind the agent. Off unless set.
+    """
+    return os.getenv("PUBLIC_DEMO", "false").strip().lower() == "true"
+
+
 def session_ttl_minutes() -> int:
     return int(os.getenv("SESSION_TTL_MINUTES", "480"))
 
@@ -275,6 +291,25 @@ def require_operator(
 ) -> Principal:
     """Operator-only: anything that writes or triggers an operation."""
     if not principal.is_operator:
+        raise HTTPException(
+            status_code=403,
+            detail="This action is not available to the read-only demo account",
+        )
+    return principal
+
+
+def can_generate_reports(principal: Principal | None) -> bool:
+    """Operators always; the demo role too while PUBLIC_DEMO is on."""
+    if principal is None:
+        return False
+    return principal.is_operator or (principal.role == ROLE_DEMO and public_demo_enabled())
+
+
+def require_report_generation(
+    principal: Principal = Depends(require_authenticated),
+) -> Principal:
+    """For /generate-operations-report: see can_generate_reports."""
+    if not can_generate_reports(principal):
         raise HTTPException(
             status_code=403,
             detail="This action is not available to the read-only demo account",

@@ -247,26 +247,26 @@ export function useSession() {
 - `authenticated === true` — a strict check, so a network failure or malformed
   response reads as "not authenticated" rather than accidentally truthy.
 
-### Logout clears the whole cache
+### Logout clears the cache
 
 ```ts
-export function useLogout() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.logout(),
-    onSuccess: () => {
-      queryClient.clear();
-      queryClient.setQueryData(SESSION_QUERY_KEY, {
-        authenticated: false, username: null, role: null,
-      });
-    },
+onSuccess: (session) => {
+  queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_QUERY_KEY[0] });
+  queryClient.setQueryData(SESSION_QUERY_KEY, {
+    authenticated: false, username: null, role: null,
+    guest_available: session.guest_available === true,
   });
-}
+},
 ```
 
-`queryClient.clear()` is a **security-relevant** line: without it, the
+Removing every other query is a **security-relevant** line: without it, the
 previous user's procurement data would sit in the in-memory cache and flash
 on screen for the next person who logs in on the same browser.
+
+It used to be `queryClient.clear()`. That also removed the session query,
+which detached it from the components watching it: they kept showing the
+old session, so the dashboard stayed on screen after signing out. Keeping
+the session query and overwriting it fixes that.
 
 ---
 
@@ -306,12 +306,26 @@ That distinction matters. Anyone can edit client state to render the
 dashboard — and they'd see an empty shell, because every API call returns 401.
 Client-side gating prevents a broken-looking page; it does not protect data.
 
+### The public demo skips the login screen
+
+When the server runs with `PUBLIC_DEMO=true`, `/auth/session` answers a
+signed-out browser with `guest_available: true`, and the gate calls
+`POST /auth/guest` instead of showing the login screen. The visitor lands on
+the dashboard as **Guest**, read-only. The session bar's button then reads
+"Operator sign in": it signs the guest out and sets a per-tab
+`sessionStorage` flag, so the gate shows the login screen instead of starting
+another guest session. The login screen offers "Back to the public demo".
+With the flag off on the server, none of this appears.
+
 ### Role-aware report button
 
-```tsx
-const { isOperator } = useSession();
+The server says who may generate the report (`can_generate_reports` in the
+session response): operators always, and the guest of a public demo.
 
-if (!isOperator) {
+```tsx
+const { canGenerateReports } = useSession();
+
+if (!canGenerateReports) {
   return (
     <p className="...">
       <Lock className="h-4 w-4 shrink-0" />

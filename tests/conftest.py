@@ -53,6 +53,8 @@ os.environ["ALLOWED_ORIGINS"] = "http://localhost:3000"
 # post a risk review notification to a channel named in a local .env.
 os.environ["SLACK_OPS_CHANNEL"] = ""
 os.environ["JWT_SECRET"] = "test-jwt-secret-not-used-anywhere-real"
+# The public guest session is off unless a test turns it on.
+os.environ["PUBLIC_DEMO"] = "false"
 
 # TestClient speaks plain HTTP, so Secure cookies would never be sent back.
 os.environ["COOKIE_SECURE"] = "false"

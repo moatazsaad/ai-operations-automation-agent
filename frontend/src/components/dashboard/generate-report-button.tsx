@@ -26,7 +26,7 @@ const REPORT_SECTIONS = [
 ];
 
 export function GenerateReportButton() {
-  const { isOperator } = useSession();
+  const { canGenerateReports } = useSession();
   const { mutate, data, isPending, isError, error } = useGenerateReport();
 
   const pdfPath = data?.pdf_path;
@@ -74,7 +74,7 @@ export function GenerateReportButton() {
         </div>
 
         <div className="flex flex-col justify-center bg-surface p-6">
-          {isOperator ? (
+          {canGenerateReports ? (
             <>
               <Button onClick={() => mutate()} disabled={isPending} size="lg" className="h-10 w-full">
                 {isPending ? <Loader2 className="animate-spin" /> : <FileText />}

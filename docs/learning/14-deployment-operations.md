@@ -190,6 +190,7 @@ first-run problem.
 | `JWT_SECRET` | Session signing | Login returns `503`; changing it invalidates all sessions |
 | `AUTH_USERNAME` / `AUTH_PASSWORD_HASH` | Operator account | Cannot log in |
 | `DEMO_USERNAME` / `DEMO_PASSWORD_HASH` | Read-only account | Demo disabled (blank = off) |
+| `PUBLIC_DEMO` | `true` = passwordless read-only guest, who may also generate the operations report | Default `false`: visitors see the login screen |
 | `SESSION_TTL_MINUTES` | Session lifetime (480) | — |
 | `COOKIE_SECURE` | HTTPS-only cookie | §4.2 |
 | `APP_API_KEY` | Service credential | Cron/scripts get 401 |

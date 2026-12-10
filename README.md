@@ -74,6 +74,7 @@ A parity test in CI checks that it returns the same numbers as the PostgreSQL se
 
 - **Sign-in with roles.** The dashboard uses a signed session in an `HttpOnly`, `SameSite=Strict` cookie, so the browser never holds a credential. There are two roles: an operator, and a read-only demo account. Passwords are stored as PBKDF2 hashes.
 - **Read-only means read-only.** Demo sessions are blocked at the HTTP layer and get a separate MCP connection without any write tool, so a prompt can't talk its way past the role.
+- **Open public demo.** The live site runs with `PUBLIC_DEMO=true`: visitors land as a read-only guest without a password, so they can ask the agent and download the weekly report, but can't run the risk review or approve actions. It's off by default.
 - **Service callers** such as cron jobs use an `X-API-Key` header that stays on the server.
 - Per-IP rate limits on login, the agent, reports and metrics.
 - Slack requests are verified with HMAC signatures and a timestamp check against replay attacks.

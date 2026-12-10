@@ -80,7 +80,14 @@ def test_session_endpoint_reports_unauthenticated_without_erroring(client):
     response = client.get("/auth/session")
 
     assert response.status_code == 200
-    assert response.json() == {"authenticated": False, "username": None, "role": None}
+    assert response.json() == {
+        "authenticated": False,
+        "username": None,
+        "role": None,
+        "guest": False,
+        "can_generate_reports": False,
+        "guest_available": False,
+    }
 
 
 # --- Login -------------------------------------------------------------------
@@ -94,6 +101,9 @@ def test_login_with_valid_operator_credentials_sets_httponly_cookie(client):
         "authenticated": True,
         "username": OPERATOR_USERNAME,
         "role": "operator",
+        "guest": False,
+        "can_generate_reports": True,
+        "guest_available": False,
     }
 
     cookie_header = response.headers["set-cookie"].lower()
@@ -180,6 +190,9 @@ def test_session_endpoint_reports_the_signed_in_role(client):
         "authenticated": True,
         "username": DEMO_USERNAME,
         "role": "demo",
+        "guest": False,
+        "can_generate_reports": False,
+        "guest_available": False,
     }
 
 
@@ -219,3 +232,59 @@ def test_logout_clears_the_session(client):
     client.post("/auth/logout")
 
     assert client.get("/api/metrics/low-stock-items").status_code == 401
+
+
+# --- Public demo (PUBLIC_DEMO) -------------------------------------------------
+
+
+def test_guest_session_is_unavailable_by_default(client, monkeypatch):
+    monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+
+    assert client.post("/auth/guest").status_code == 404
+    assert client.get("/auth/session").json()["guest_available"] is False
+
+
+def test_public_demo_issues_a_read_only_guest_session(client, monkeypatch):
+    monkeypatch.setenv("PUBLIC_DEMO", "true")
+    assert client.get("/auth/session").json()["guest_available"] is True
+
+    response = client.post("/auth/guest")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["role"] == "demo"
+    assert body["guest"] is True
+    assert body["can_generate_reports"] is True
+    assert "token" not in response.text.lower()
+    assert SESSION_COOKIE_NAME in response.cookies
+    assert client.get("/api/metrics/low-stock-items").status_code == 200
+
+
+def test_public_demo_lets_the_guest_generate_the_operations_report(client, monkeypatch):
+    import app.main as main
+
+    monkeypatch.setenv("PUBLIC_DEMO", "true")
+    monkeypatch.setattr(
+        main,
+        "build_operations_report",
+        lambda: {"markdown_path": "reports/x.md", "pdf_path": "reports/x.pdf"},
+    )
+    client.post("/auth/guest")
+
+    assert client.post("/generate-operations-report").status_code == 200
+
+
+def test_public_demo_keeps_every_other_operator_action_blocked(client, monkeypatch):
+    monkeypatch.setenv("PUBLIC_DEMO", "true")
+    client.post("/auth/guest")
+
+    assert client.post("/generate-report").status_code == 403
+    assert client.post("/api/risk-review/runs").status_code == 403
+
+
+def test_demo_account_cannot_generate_reports_without_public_demo(client, monkeypatch):
+    monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    _login(client, DEMO_USERNAME, DEMO_PASSWORD)
+
+    assert client.get("/auth/session").json()["can_generate_reports"] is False
+    assert client.post("/generate-operations-report").status_code == 403

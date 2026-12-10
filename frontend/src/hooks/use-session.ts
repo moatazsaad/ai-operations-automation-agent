@@ -10,6 +10,19 @@ import type { SessionResponse } from "@/lib/types";
 
 export const SESSION_QUERY_KEY = ["auth", "session"] as const;
 
+// Set when a guest chooses "Sign in", so the gate shows the login screen
+// instead of starting another guest session. Per tab, cleared on close.
+const OPERATOR_SIGN_IN_KEY = "aiops:operator-sign-in";
+
+export function wantsOperatorSignIn(): boolean {
+  return typeof window !== "undefined" && window.sessionStorage.getItem(OPERATOR_SIGN_IN_KEY) === "1";
+}
+
+export function setWantsOperatorSignIn(value: boolean) {
+  if (value) window.sessionStorage.setItem(OPERATOR_SIGN_IN_KEY, "1");
+  else window.sessionStorage.removeItem(OPERATOR_SIGN_IN_KEY);
+}
+
 export function useSession() {
   const query = useQuery<SessionResponse>({
     queryKey: SESSION_QUERY_KEY,
@@ -27,6 +40,9 @@ export function useSession() {
     username: query.data?.username ?? null,
     role: query.data?.role ?? null,
     isOperator: query.data?.role === "operator",
+    isGuest: query.data?.guest === true,
+    canGenerateReports: query.data?.can_generate_reports === true,
+    guestAvailable: query.data?.guest_available === true,
     isError: query.isError,
   };
 }
@@ -38,6 +54,19 @@ export function useLogin() {
     mutationFn: ({ username, password }: { username: string; password: string }) =>
       api.login(username, password),
     onSuccess: (session) => {
+      setWantsOperatorSignIn(false);
+      queryClient.setQueryData(SESSION_QUERY_KEY, session);
+    },
+  });
+}
+
+export function useGuestSession() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => api.startGuestSession(),
+    onSuccess: (session) => {
+      setWantsOperatorSignIn(false);
       queryClient.setQueryData(SESSION_QUERY_KEY, session);
     },
   });
@@ -48,15 +77,18 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: () => api.logout(),
-    onSuccess: () => {
+    onSuccess: (session) => {
       // Drop every cached metric too - the next user shouldn't see the
-      // previous session's data sitting in the cache.
-      queryClient.clear();
+      // previous session's data sitting in the cache. The session query is
+      // kept and overwritten instead: clear() would detach it from the
+      // components watching it, and they'd keep showing the old session.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_QUERY_KEY[0] });
       queryClient.setQueryData(SESSION_QUERY_KEY, {
         authenticated: false,
         username: null,
         role: null,
-      });
+        guest_available: session.guest_available === true,
+      } satisfies SessionResponse);
     },
   });
 }

@@ -30,6 +30,7 @@ from app.security import (
     rate_limit_exceeded_handler,
     require_authenticated,
     require_operator,
+    require_report_generation,
 )
 
 # Configure basic logging for the application
@@ -221,8 +222,9 @@ async def run_agent(
     return {"response": result.final_output}
 
 # Define an endpoint to directly generate the weekly procurement/operations
-# report. Operator-only: this is an operational action that writes files.
-@app.post("/generate-operations-report", dependencies=[Depends(require_operator)])
+# report. It writes files, so it's operator-only, except that PUBLIC_DEMO
+# also lets the read-only demo role run it (see require_report_generation).
+@app.post("/generate-operations-report", dependencies=[Depends(require_report_generation)])
 @limiter.limit(REPORT_LIMIT)
 async def generate_operations_report(request: Request):
     paths = build_operations_report()

@@ -121,6 +121,8 @@ export const api = {
   login: (username: string, password: string) =>
     postJSON<SessionResponse>("/auth/login", { username, password }),
   logout: () => postJSON<SessionResponse>("/auth/logout"),
+  // Only exists while the server runs with PUBLIC_DEMO=true.
+  startGuestSession: () => postJSON<SessionResponse>("/auth/guest"),
 
   // --- Metrics ---
   getLowStockItems: () => getJSON<LowStockItem[]>("/api/metrics/low-stock-items"),

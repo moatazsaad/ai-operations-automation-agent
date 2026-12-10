@@ -82,6 +82,12 @@ export interface SessionResponse {
   authenticated: boolean;
   username: string | null;
   role: Role | null;
+  /** The passwordless PUBLIC_DEMO session. */
+  guest?: boolean;
+  /** Whether this caller may generate the operations report. */
+  can_generate_reports?: boolean;
+  /** A signed-out browser may start a guest session instead of signing in. */
+  guest_available?: boolean;
 }
 
 // --- Risk review (Phase 2) ---------------------------------------------------
