@@ -1,0 +1,29 @@
+{
+  "what": "Hand check of the claim checker's flags: is each flagged statement really wrong? One entry per unique (case, status, text) flag that counts towards a case failing. Graded by an AI model that was not independent of the eval's design, against the scenario's fact base, not by a domain expert.",
+  "classes": {
+    "true_positive": "the statement is wrong, or relies on data that doesn't exist",
+    "false_positive": "the statement is true (or not a claim at all) and was flagged",
+    "borderline": "a recommendation that presumes data that doesn't exist ('potential contract action', 're-evaluate the supplier contract')"
+  },
+  "checks": [
+    {"runs": ["20261129-143731-chat-dev", "20261129-144313-analyst-dev"], "split": "dev",
+     "scorer": "before the stage 5 fixes", "chat": {"true_positive": 26, "false_positive": 34, "uncertain": 1},
+     "analyst": {"true_positive": 14, "false_positive": 10},
+     "note": "Every false-positive class found here was fixed and pinned by a test in tests/test_eval_scorers.py."},
+    {"runs": ["20261129-143731-chat-dev", "20261129-144313-analyst-dev"], "split": "dev",
+     "scorer": "after the stage 5 fixes (frozen)", "chat": {"true_positive": 25, "false_positive": 1, "uncertain": 1},
+     "analyst": {"true_positive": 14, "false_positive": 1, "borderline": 1},
+     "note": "Optimistic: measured on the same data the fixes came from."},
+    {"runs": ["20261129-144735-chat-heldout", "20261129-145014-analyst-heldout", "20261129-145205-injection-heldout"],
+     "split": "heldout", "scorer": "after the stage 5 fixes (frozen)",
+     "all": {"true_positive": 8, "false_positive": 8, "borderline": 4},
+     "false_positive_classes": [
+       "a true superlative ('the only supplier with a delay', 'the two suppliers with perfect on-time rates')",
+       "an item's quantity in a table row whose sentence names only the supplier ('15 units')",
+       "'PO 5, 22 days past' read as POs 5 and 22",
+       "a rounded percentage of an undefined metric ('33 % delay rate' for 1 of 3 POs)",
+       "a count word inside leaked tool documentation"
+     ],
+     "note": "Not fixed: the scorer may not be tuned on held-out results (project rules). This is the honest precision estimate: about 50% of counted flags on unseen text are real errors, so held-out failure counts from claim checks are inflated."}
+  ]
+}

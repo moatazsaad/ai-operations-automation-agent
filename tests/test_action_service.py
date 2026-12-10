@@ -8,7 +8,9 @@ for how each risk is derived). PO ids are seed insertion order:
 """
 
 import copy
+import json
 import threading
+from datetime import timedelta
 
 import pytest
 
@@ -35,8 +37,7 @@ OPS_CHANNEL = "C-OPS-TEST"
 VALID_PROPOSALS = {
     "escalate_supplier_delay": (
         "inventory_delayed_inbound:Conveyor Belts",
-        {"supplier_name": "Falcon Logistics", "purchase_order_ids": [8],
-         "subject": "PO #8 is 25 days overdue", "body": "Please confirm a delivery date for PO #8."},
+        {"supplier_name": "Falcon Logistics", "purchase_order_ids": [8], "request": "confirm_new_date"},
     ),
     "raise_reorder_requisition": (
         "inventory_no_inbound:Hydraulic Hoses",
@@ -162,9 +163,9 @@ def test_unknown_parameter_is_rejected(risks, snapshot):
 
 
 def test_oversized_text_is_rejected(risks, snapshot):
-    params = dict(VALID_PROPOSALS["escalate_supplier_delay"][1], body="x" * 5000)
-    with pytest.raises(ProposalRejected, match="body"):
-        validate_proposal(risks["inventory_delayed_inbound:Conveyor Belts"], _proposal("escalate_supplier_delay", params), snapshot)
+    params = dict(VALID_PROPOSALS["flag_supplier_for_review"][1], reason="x" * 5000)
+    with pytest.raises(ProposalRejected, match="reason"):
+        validate_proposal(risks["supplier_unreliable:Acme Robotics"], _proposal("flag_supplier_for_review", params), snapshot)
 
 
 # --- Escalation validation -----------------------------------------------------
@@ -188,9 +189,84 @@ def test_escalation_entities_must_match_the_risk_and_current_data(risks, snapsho
 
 def test_escalation_po_must_belong_to_this_risk(risks, snapshot):
     narrower = dict(risks["inventory_delayed_inbound:Steel Brackets"], purchase_order_ids=[1])
-    params = {"supplier_name": "Acme Robotics", "purchase_order_ids": [1, 2], "subject": "s", "body": "b"}
+    params = {"supplier_name": "Acme Robotics", "purchase_order_ids": [1, 2], "request": "explain_delay"}
     with pytest.raises(ProposalRejected, match="not part of this risk"):
         validate_proposal(narrower, _proposal("escalate_supplier_delay", params), snapshot)
+
+
+# --- Escalation text, written by code (Phase 3 stage 6) -----------------------
+# seed.sql: PO #8 is Falcon's Conveyor Belts, expected CURRENT_DATE - 25;
+# POs #1/#2 are Acme's Steel Brackets, expected CURRENT_DATE - 10 and - 5.
+
+
+def _db_today():
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT CURRENT_DATE")
+            return cursor.fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_escalation_text_is_written_from_the_data(risks, snapshot):
+    validated = validate_proposal(risks["inventory_delayed_inbound:Conveyor Belts"],
+                                  _proposal("escalate_supplier_delay"), snapshot)
+    today = _db_today()
+    expected = (today - timedelta(days=25)).isoformat()
+
+    assert validated.params["subject"] == ("Purchase order #8 past expected delivery date - "
+                                           "please confirm a new delivery date")
+    assert validated.params["body"] == (
+        f"Hello Falcon Logistics,\n\n"
+        f"As of {today.isoformat()}, our records show the following purchase order as not yet delivered:\n\n"
+        f"- PO #8: Conveyor Belts, expected {expected}, 25 days past the expected date\n\n"
+        f"Could you please confirm a new delivery date for this order?\n\nThank you."
+    )
+
+
+def test_escalation_lists_every_po_and_the_chosen_request(risks, snapshot):
+    params = dict(ACME_ESCALATION, request="expedite")
+    validated = validate_proposal(risks["inventory_delayed_inbound:Steel Brackets"],
+                                  _proposal("escalate_supplier_delay", params), snapshot)
+    body = validated.params["body"]
+
+    assert validated.params["subject"].startswith("Purchase orders #1, #2 past expected delivery date")
+    assert "- PO #1: Steel Brackets" in body and "10 days past" in body
+    assert "- PO #2: Steel Brackets" in body and "5 days past" in body
+    assert "whether these orders can be expedited" in body
+
+
+@pytest.mark.parametrize("request_value", [None, "threaten_penalties", "Confirm a new date"])
+def test_escalation_request_must_be_from_the_fixed_list(risks, snapshot, request_value):
+    params = dict(VALID_PROPOSALS["escalate_supplier_delay"][1])
+    if request_value is None:
+        del params["request"]
+    else:
+        params["request"] = request_value
+    with pytest.raises(ProposalRejected, match="Invalid parameters: request"):
+        validate_proposal(risks["inventory_delayed_inbound:Conveyor Belts"],
+                          _proposal("escalate_supplier_delay", params), snapshot)
+
+
+def test_model_written_subject_and_body_are_replaced(risks, snapshot):
+    # What the stage 5 baseline's drafts looked like: a pattern from one
+    # late PO, and an impact the data doesn't show.
+    params = dict(VALID_PROPOSALS["escalate_supplier_delay"][1], subject="Urgent",
+                  body="Your consistent delays are impacting production schedules.")
+    validated = validate_proposal(risks["inventory_delayed_inbound:Conveyor Belts"],
+                                  _proposal("escalate_supplier_delay", params), snapshot)
+
+    assert "production" not in validated.params["body"] and validated.params["subject"] != "Urgent"
+    assert validated.corrections == ["model-written body, subject replaced by text written from the data"]
+
+
+def test_every_derived_param_is_written_by_the_validator(risks, snapshot):
+    for name, spec in ACTION_CATALOG.items():
+        assert not spec.derived & set(spec.params_model.model_fields), name
+    validated = validate_proposal(risks["inventory_delayed_inbound:Conveyor Belts"],
+                                  _proposal("escalate_supplier_delay"), snapshot)
+    assert ACTION_CATALOG["escalate_supplier_delay"].derived <= set(validated.params)
 
 
 # --- Requisition validation ----------------------------------------------------
@@ -295,8 +371,7 @@ def _propose_for(run_id, risks, snapshot, risk_key, action_type, params):
 # Acme Robotics is implicated by two risks: its own reliability risk and
 # the Steel Brackets delay (POs #1/#2). The live validation saw both risks
 # propose the same escalation and the same flag in one review.
-ACME_ESCALATION = {"supplier_name": "Acme Robotics", "purchase_order_ids": [1, 2],
-                   "subject": "POs #1 and #2 are late", "body": "Please confirm delivery dates."}
+ACME_ESCALATION = {"supplier_name": "Acme Robotics", "purchase_order_ids": [1, 2], "request": "confirm_new_date"}
 
 
 @pytest.mark.parametrize("action_type, params", [
@@ -358,7 +433,8 @@ def test_approval_executes_and_records_the_full_chain(run_id, risks, snapshot, a
     assert result["decision_note"] == "go"
     assert result["outcome"]["sent"] is False
     document = (actions_dir / f"action_{action['id']}_escalate_supplier_delay.md").read_text()
-    assert "PO #8 is 25 days overdue" in document
+    assert action["params"]["body"] in document
+    assert "PO #8: Conveyor Belts" in document
     assert _event_types(action_id=action["id"]) == ["action_proposed", "action_approved", "action_executed"]
 
 
@@ -436,6 +512,49 @@ def test_stale_action_fails_instead_of_executing(run_id, risks, snapshot, action
 
     assert result["status"] == "failed"
     assert result["error_message"].startswith("Stale:")
+    assert not actions_dir.exists()
+
+
+def test_the_approved_escalation_text_is_what_executes(run_id, risks, snapshot, actions_dir):
+    action = _propose(run_id, risks, snapshot, "escalate_supplier_delay")
+
+    def a_day_later():
+        # PO #8 is still late, one more day. Re-validation passes; the
+        # approved text, with its own "as of" date, is what gets written.
+        changed = copy.deepcopy(snapshot)
+        for po in changed["open_purchase_orders"]:
+            if po["purchase_order_id"] == 8:
+                po["days_late"] += 1
+        return changed
+
+    result = approve_action(action["id"], actor="operator-1", actor_role="operator", snapshot_loader=a_day_later)
+
+    assert result["status"] == "executed"
+    document = (actions_dir / f"action_{action['id']}_escalate_supplier_delay.md").read_text()
+    # The risk line is re-derived from current data (26 days); the
+    # approved body keeps the 25 it was approved with.
+    assert action["params"]["body"] in document
+    assert "25 days past the expected date" in document and "26 days past" not in document
+
+
+def test_escalation_stored_before_stage_6_fails_closed(run_id, risks, snapshot, actions_dir):
+    # Pending escalations from before this change have a model-written
+    # subject and body and no request. They must not execute.
+    action = _propose(run_id, risks, snapshot, "escalate_supplier_delay")
+    legacy = {"supplier_name": "Falcon Logistics", "purchase_order_ids": [8],
+              "subject": "PO #8 overdue", "body": "Please confirm a delivery date."}
+    conn = get_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("UPDATE agent_actions SET params = %s::jsonb WHERE id = %s", (json.dumps(legacy), action["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+
+    result = approve_action(action["id"], actor="operator-1", actor_role="operator")
+
+    assert result["status"] == "failed"
+    assert result["error_message"] == "Stale: Invalid parameters: request"
     assert not actions_dir.exists()
 
 

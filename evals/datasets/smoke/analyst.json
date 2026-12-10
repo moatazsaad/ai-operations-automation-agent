@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "description": "Harness check only: one baseline risk, to prove the review path and per-risk capture work.",
+  "cases": [
+    {
+      "id": "smoke-analyst-conveyor",
+      "scenario": "baseline",
+      "risk_key": "inventory_delayed_inbound:Conveyor Belts"
+    }
+  ]
+}

@@ -155,6 +155,28 @@ def test_valid_first_reply_needs_one_call(fake_runner, belts):
     assert runner.calls[0]["max_turns"] == 6
 
 
+def test_tool_calls_and_raw_reply_are_recorded_for_the_eval(monkeypatch, belts):
+    # The eval harness scores tool use and treats tool outputs as known
+    # facts, so each call keeps its arguments and output, in order.
+    tool = SimpleNamespace(name="get_item_supply_chain")
+
+    async def run(agent, input, max_turns=10, hooks=None, **kwargs):
+        await hooks.on_llm_start(None, agent, None, [])
+        context = SimpleNamespace(tool_arguments='{"item_name": "Conveyor Belts"}')
+        await hooks.on_tool_start(context, agent, tool)
+        await hooks.on_tool_end(context, agent, tool, '{"found": true}')
+        return SimpleNamespace(final_output=json.dumps(VALID), to_input_list=lambda: [])
+
+    monkeypatch.setattr(reasoners.Runner, "run", run)
+    reasoner = _reasoner()
+    asyncio.run(reasoner.analyze(belts))
+
+    assert reasoner.last_tool_calls == [{"name": "get_item_supply_chain",
+                                         "arguments": '{"item_name": "Conveyor Belts"}',
+                                         "output": '{"found": true}'}]
+    assert json.loads(reasoner.last_output) == VALID
+
+
 def test_unparseable_reply_gets_one_tool_free_repair(fake_runner, belts):
     runner = fake_runner("Sure! The supplier is late.", json.dumps(VALID))
     reasoner = _reasoner()

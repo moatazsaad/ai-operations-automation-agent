@@ -38,3 +38,10 @@ reports/
 !app/database/schema.sql
 !app/database/seed.sql
 !app/database/migrations/*.sql
+# Synthetic eval scenarios (evals/datasets/scenarios/) are data the eval
+# needs, like seed.sql; tests/test_eval_datasets.py checks they're committable.
+!evals/datasets/scenarios/*.sql
+
+# Eval run records: large, re-creatable, synthetic data only. The reports
+# that matter are copied to evals/reports/ and committed.
+evals/runs/

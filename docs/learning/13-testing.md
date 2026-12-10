@@ -48,17 +48,33 @@ tests/
 ├── test_action_service.py                 48  action catalog, validation, dedupe by target,
 │                                              exactly-once approval (incl. 4-thread concurrency)
 ├── test_risk_review_workflow.py           18  orchestrator with a StubReasoner — no LLM
-├── test_reasoners.py                      19  JSON parsing, repair turn, fake Runner.run,
-│                                              LLM_MODEL, retry on 429 (real Runner, fake model)
+├── test_reasoners.py                      20  JSON parsing, repair turn, fake Runner.run,
+│                                              LLM_MODEL, retry on 429 (real Runner, fake model),
+│                                              tool calls recorded for the eval harness
 ├── test_risk_review_api.py                26  /api/risk-review auth matrix, 409, 503-vs-403
 ├── test_mcp_tools.py                      13  16-tool inventory drift + supply-chain tool,
 │                                              real subprocess: DATABASE_URL + read-only list
-└── test_migrations.py                      6  migration == schema.sql, idempotent, safe,
-                                               every .sql committable
+├── test_migrations.py                      6  migration == schema.sql, idempotent, safe,
+│                                              every .sql committable
+├── test_eval_harness.py                   13  eval harness machinery (Phase 3, ch 18):
+│                                              spending guard + model wrapper, held-out
+│                                              limit, re-scoring, no model calls
+├── test_eval_datasets.py                  68  eval ground truth vs the code: every scenario
+│                                              in a throwaway schema, registers, targets,
+│                                              chat facts in tool output, held-out disjoint
+├── test_eval_scorers.py                   47  claim checker + suite scorers on verbatim live
+│                                              failures and fixed false positives; blind spots
+│                                              pinned
+├── test_eval_judge.py                      7  judge job building, parsing, version-keyed
+│                                              cache, Cohen's kappa, trusted/untrusted rule
+├── test_eval_compare.py                    6  model comparison: Newcombe CI, sign test,
+│                                              per-case wins, hand-corrected flag filter
+└── test_evidence_service.py                7  staged stage 6 evidence check (not wired in):
+                                               levels, flagged statements, caps
 ```
 
 ```
-                        292 tests
+                        441 tests
         ┌───────────────────┴───────────────────┐
    Security & gating (~157)            Business logic (~60)
    auth, hashing, JWT,                 SQL, reorder maths,
@@ -441,6 +457,14 @@ Being able to state this precisely is more valuable than the coverage number.
 | Concurrency / load | none | No load-testing setup | low |
 
 ### The agent gap (priority 1)
+
+> **Phase 3 update.** An evaluation harness now exists in `evals/`
+> (chapter 18), deliberately *outside* `tests/`. Today it has the runner,
+> the spending limits, run records, re-scoring, 116 benchmark cases and the
+> deterministic scorers. Accuracy is measured from stage 5 (the baseline) on;
+> see chapter 18. The sketch
+> below is the original recommendation, kept for the reasoning. Chapter 18
+> §2 explains why live evals are never a CI gate.
 
 Chapter 7 §9 and chapter 9 §6 cover this. The short version: if the model picks
 the wrong tool, the answer is confident and wrong, and **nothing catches it**.

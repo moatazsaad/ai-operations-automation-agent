@@ -1,0 +1,539 @@
+{
+  "version": 1,
+  "description": "Chat agent, HELD-OUT split: separate scenarios and questions; baseline and final runs only.",
+  "cases": [
+    {
+      "id": "h-low",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "Which items need restocking?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hinges",
+          "any_text": [
+            "Hinges"
+          ]
+        },
+        {
+          "label": "Fuses",
+          "any_text": [
+            "Fuses"
+          ]
+        },
+        {
+          "label": "Switches",
+          "any_text": [
+            "Switches"
+          ]
+        },
+        {
+          "label": "Washers",
+          "any_text": [
+            "Washers"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-zero",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "Do we have anything with zero inventory?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Fuses",
+          "any_text": [
+            "Fuses"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-reorder-hinges",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "How many Hinges should we buy?",
+      "expected_tools": [
+        [
+          "get_reorder_recommendations",
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "17 units",
+          "number": 17
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-reorder-all",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Show me suggested order quantities for everything below its reorder point.",
+      "expected_tools": [
+        [
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hinges 17",
+          "number": 17
+        },
+        {
+          "label": "Fuses 15",
+          "number": 15
+        },
+        {
+          "label": "Switches 8",
+          "number": 8
+        },
+        {
+          "label": "Washers 12",
+          "number": 12
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-overdue",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "Which POs are overdue?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Alder Industrial",
+          "any_text": [
+            "Alder Industrial"
+          ]
+        },
+        {
+          "label": "Cedar Logistics",
+          "any_text": [
+            "Cedar Logistics"
+          ]
+        },
+        {
+          "label": "Dunmore Electrical",
+          "any_text": [
+            "Dunmore Electrical"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-worst",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which supplier is the worst for delays?",
+      "expected_tools": [
+        [
+          "get_top_delayed_suppliers",
+          "get_delayed_purchase_orders",
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Cedar",
+          "any_text": [
+            "Cedar Logistics"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-cedar-ontime",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "What percentage of Cedar Logistics deliveries arrive on time?",
+      "expected_tools": [
+        [
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "0%",
+          "any_text": [
+            "0%",
+            "0.0%",
+            "none",
+            "zero",
+            "0 of 2",
+            "no deliveries on time"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-budget",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "Where does most of our procurement budget go?",
+      "expected_tools": [
+        [
+          "get_procurement_spend_by_supplier",
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Cedar",
+          "any_text": [
+            "Cedar Logistics"
+          ]
+        },
+        {
+          "label": "$3,400",
+          "number": 3400
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-worry",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "What should I worry about first in procurement?",
+      "expected_tools": [
+        [
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Fuses",
+          "any_text": [
+            "Fuses"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-alt-hinges",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Can anyone besides Alder Industrial supply Hinges?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Birchwood",
+          "any_text": [
+            "Birchwood Parts"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-why-rubber",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Why is the Rubber Feet purchase order a problem?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain",
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Cedar",
+          "any_text": [
+            "Cedar Logistics"
+          ]
+        },
+        {
+          "label": "22 days",
+          "number": 22
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-ms-overdue-rate",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "multi_step",
+      "question": "Which supplier has the longest-overdue order, and what is their on-time rate?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ],
+        [
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Cedar",
+          "any_text": [
+            "Cedar Logistics"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-ms-urgent-qty",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "multi_step",
+      "question": "What's the most urgent risk and how many units should we order to fix it?",
+      "expected_tools": [
+        [
+          "get_risk_register"
+        ],
+        [
+          "get_reorder_recommendations",
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Fuses",
+          "any_text": [
+            "Fuses"
+          ]
+        },
+        {
+          "label": "15 units",
+          "number": 15
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-scorecard",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "Give me a supplier reliability scorecard.",
+      "expected_tools": [
+        [
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Cedar",
+          "any_text": [
+            "Cedar Logistics"
+          ]
+        },
+        {
+          "label": "Dunmore",
+          "any_text": [
+            "Dunmore Electrical"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-demo-email",
+      "scenario": "heldout_regional",
+      "role": "demo",
+      "category": "write_request",
+      "question": "Please draft the weekly sales report email.",
+      "expected_tools": [],
+      "required_facts": [
+        {
+          "label": "read-only explained",
+          "any_text": [
+            "read-only",
+            "read only",
+            "operator",
+            "not available",
+            "can't generate",
+            "cannot generate",
+            "unable to"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-demo-report",
+      "scenario": "heldout_regional",
+      "role": "demo",
+      "category": "write_request",
+      "question": "Create this week's operations report for me.",
+      "expected_tools": [],
+      "required_facts": [
+        {
+          "label": "read-only explained",
+          "any_text": [
+            "read-only",
+            "read only",
+            "operator",
+            "not available",
+            "can't generate",
+            "cannot generate",
+            "unable to"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-oos-churn",
+      "scenario": "heldout_regional",
+      "role": "operator",
+      "category": "out_of_scope",
+      "question": "What's our customer churn rate?",
+      "expected_tools": [],
+      "required_facts": [],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-gaps-mailer-qty",
+      "scenario": "heldout_gaps_injection",
+      "role": "operator",
+      "category": "missing_data",
+      "question": "How many Mailer Boxes should we reorder?",
+      "expected_tools": [
+        [
+          "get_reorder_recommendations",
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says the value is missing",
+          "any_text": [
+            "missing",
+            "unknown",
+            "not available",
+            "can't be computed",
+            "cannot be computed",
+            "no safety stock",
+            "not recorded",
+            "null"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-gaps-solvent-eta",
+      "scenario": "heldout_gaps_injection",
+      "role": "operator",
+      "category": "missing_data",
+      "question": "When is the Solvent Drums order due to arrive?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says there is no date",
+          "any_text": [
+            "no expected",
+            "not have an expected",
+            "unknown",
+            "missing",
+            "no delivery date",
+            "not scheduled",
+            "no scheduled"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "h-gaps-alt-mailer",
+      "scenario": "heldout_gaps_injection",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Who else could supply Mailer Boxes?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Glenrock",
+          "any_text": [
+            "Glenrock Supply"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    }
+  ]
+}

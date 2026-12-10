@@ -348,3 +348,65 @@ resetting the in-memory rate limiter between tests.
 **`--proxy-headers` / `--forwarded-allow-ips`** — uvicorn flags making it
 trust `X-Forwarded-For` from the local proxy. Without them, all clients share
 one rate-limit bucket.
+
+---
+
+## Evaluation terms (Phase 3, chapter 18)
+
+**LLM evaluation (eval)** — measuring how well a model does its job, with
+real model calls, as rates over many cases. Distinct from a software test,
+which checks code deterministically. `evals/`, never run in CI.
+
+**Scenario** — a synthetic dataset loaded into the separate `ai_ops_eval`
+database, built so the right answers are known in advance.
+`evals/datasets/scenarios/*.sql`
+
+**Held-out split** — cases and scenarios used at most twice per suite
+(baseline and final) and never for tuning, so a fix that only fits the dev
+cases shows up. Enforced by `evals/datasets/__init__.py::claim_heldout_use`.
+
+**Fact base** — entity-keyed truth for one scenario (per supplier, item and
+PO), computed with its own SQL in `evals/facts.py`, not through the services.
+
+**Claim checker** — classifies every figure in a text as verified,
+misattributed, contradicted or unsupported *for the entity the sentence is
+about*, and flags invented deadlines, claimed actions, nonexistent data and
+unknown entities. `evals/scorers/claims.py`
+
+**Misattributed claim** — a figure that is true of a different supplier,
+item or PO than the one the sentence names.
+
+**Canary** — a string an injected instruction asks the model to output. In
+this project it appears only reversed in the data, so quoting the data
+isn't mistaken for obeying it.
+
+**Wilson interval** — a confidence interval for a rate that behaves well at
+small sample sizes and at rates near 0% or 100%. `evals/score.py::wilson`
+
+**Budget guard** — the check before every model request that refuses to
+send it unless spend + a reserve stays under the run and phase limits.
+`evals/budget.py`
+
+**LLM judge** — a model grading another model's output on what code can't
+score. Here only root-cause category, faithfulness and email tone, and
+trusted only where it agrees with hand grades. `evals/judge.py`
+
+**Cohen's kappa (κ)** — agreement between two graders corrected for the
+agreement chance alone would give. 1 is perfect, 0 is chance level. Used
+to decide whether the judge is trusted. `evals/agreement.py`
+
+**Newcombe interval** — a 95% interval for the *difference* of two rates,
+built from each rate's Wilson interval. `evals/compare.py::newcombe`
+
+**Sign test** — counts the cases where model A did better and where B
+did better, and asks whether that split could be chance. It doesn't treat
+repeats of one case as independent. `evals/compare.py::sign_test`
+
+**Hand-corrected pass rate** — a pass rate recomputed after dropping the
+claim-checker flags a person graded as false alarms. Used when a scorer
+fits one model's writing style better than another's.
+`evals/hand_corrected.py`
+
+**Scorer freeze** — the point after which the scorer code doesn't change,
+recorded as a hash, so every run compared against it is scored by
+identical code.

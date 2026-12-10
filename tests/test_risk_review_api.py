@@ -160,6 +160,9 @@ def test_both_roles_can_read_reviews_actions_and_audit(request, reviewed, role):
 
     detail = client.get(f"/api/risk-review/runs/{run_id}").json()
     assert detail["findings"][0]["risk"]["inventory_status"] == "stockout"
+    # Stored and served through the response model, not dropped by it.
+    assert detail["findings"][0]["evidence_check"]["level"] in {"conflicting", "limited", "checked"}
+    assert all(f["evidence_check"] is None for f in detail["findings"] if f["analysis_status"] != "analyzed")
     assert len(detail["actions"]) == 3
 
     assert len(client.get("/api/risk-review/actions?status=proposed").json()) == 3

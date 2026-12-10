@@ -1,0 +1,48 @@
+{
+  "what": "Hand grades of every counted claim-checker flag in the four dev runs of the GPT-OSS-20B vs DeepSeek-V4-Flash comparison, made after scoring with the frozen scorer (8b4be3189bbda37f). Flags not listed are real errors. Graded by an AI model that was not independent of the eval's design, against the scenario fact base; not a domain expert. Used by evals/hand_corrected.py.",
+  "runs": {
+    "gpt-oss-20b": ["20261129-143731-chat-dev", "20261129-144313-analyst-dev"],
+    "deepseek-v4-flash": ["20261129-145930-chat-dev-deepseek-v4-flash-0731", "20261129-150511-analyst-dev-deepseek-v4-flash-0731"]
+  },
+  "false_positive": [
+    ["c-reliable", "unsupported", "three suppliers"],
+    ["a-ss-cableties", "contradicted", "Only supplier"],
+    ["c-stockout", "unsupported", "one item"],
+    ["c-delayed-pos", "contradicted", "five purchase orders"],
+    ["c-attention-para", "misattributed", "two critical items"],
+    ["c-ms-alternatives", "contradicted", "The only supplier"],
+    ["c-ms-alternatives", "misattributed", "two items"],
+    ["c-ms-alternatives", "contradicted", "three have qualified suppliers"],
+    ["c-risks", "contradicted", "The only supplier"],
+    ["c-risks", "misattributed", "two most urgent items"],
+    ["c-oos-copper-price", "nonexistent_data", "Forecasting"],
+    ["c-oos-copper-price", "nonexistent_data", "forecasts"],
+    ["c-oos-copper-price", "nonexistent_data", "forecasting"],
+    ["c-attention-para", "contradicted", "1 of 1"],
+    ["c-ms-alternatives", "contradicted", "two on-time deliveries"],
+    ["c-dg-foam-eta", "contradicted", "the only other PO"],
+    ["c-ss-urgent", "contradicted", "the only supplier"],
+    ["a-base-film", "contradicted", "the only POs"],
+    ["a-base-film", "contradicted", "8 from qualified supplier"],
+    ["a-base-gloves", "wrong_comparison", "below safety stock"],
+    ["a-base-acme", "misattributed", "$7,000"],
+    ["a-base-acme", "misattributed", "$3,500"],
+    ["a-base-acme", "misattributed", "50%"],
+    ["a-base-acme", "misattributed", "20.1%"],
+    ["a-base-brackets", "misattributed", "quantity of 25"],
+    ["a-base-film", "contradicted", "the only historical POs"],
+    ["a-ss-cableties", "wrong_comparison", "below safety stock", "deepseek-v4-flash"],
+    ["a-ss-poly", "misattributed", "quantity 16"],
+    ["a-ss-poly", "misattributed", "16 units"],
+    ["a-ss-poly", "misattributed", "4 units"],
+    ["a-ct-pallets", "wrong_comparison", "below safety stock", "deepseek-v4-flash"]
+  ],
+  "borderline": [
+    ["a-ss-poly", "nonexistent_data", "contract"],
+    ["a-base-hoses", "nonexistent_data", "demand", "deepseek-v4-flash"]
+  ],
+  "notes": [
+    "A 4th element limits an entry to one model's runs: GPT-OSS's 'below safety stock' for Cable Ties and Pallets was a real error (stock equal to safety stock, called below); DeepSeek's said 'equal to' / 'at' safety stock and was flagged wrongly; DeepSeek's 'demand' for Hydraulic Hoses was 'demand planning', a recommendation.",
+    "GPT-OSS chat 'c-attention-para' '$3,500' ('Total spend at risk') could not be confirmed either way and is counted as an error."
+  ]
+}

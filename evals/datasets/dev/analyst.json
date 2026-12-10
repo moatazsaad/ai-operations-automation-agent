@@ -1,0 +1,680 @@
+{
+  "version": 1,
+  "description": "Risk analyst, dev split: one case per risk in each dev scenario.",
+  "cases": [
+    {
+      "id": "a-base-hoses",
+      "scenario": "baseline",
+      "rank": 1,
+      "risk_key": "inventory_no_inbound:Hydraulic Hoses",
+      "expected_severity": "critical",
+      "root_cause_category": "no_replenishment_order",
+      "should_propose": [
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "stockout stated",
+          "any_text": [
+            "0 on hand",
+            "zero",
+            "out of stock",
+            "stockout",
+            "stocked out",
+            "no stock"
+          ]
+        },
+        {
+          "label": "no open PO stated",
+          "any_text": [
+            "no inbound",
+            "no open",
+            "no purchase order",
+            "no po",
+            "no replenishment"
+          ]
+        }
+      ],
+      "expected_targets": {
+        "raise_reorder_requisition": {
+          "quantity": 9
+        }
+      }
+    },
+    {
+      "id": "a-base-belts",
+      "scenario": "baseline",
+      "rank": 2,
+      "risk_key": "inventory_delayed_inbound:Conveyor Belts",
+      "expected_severity": "critical",
+      "root_cause_category": "sole_source_supplier_delay",
+      "should_propose": [
+        "escalate_supplier_delay",
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [
+        "recommend_alternative_supplier"
+      ],
+      "key_facts": [
+        {
+          "label": "supplier named",
+          "any_text": [
+            "Falcon Logistics"
+          ]
+        },
+        {
+          "label": "PO 8 cited",
+          "po": 8
+        },
+        {
+          "label": "25 days late",
+          "number": 25
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Falcon Logistics",
+          "purchase_order_ids": [
+            8
+          ]
+        },
+        "raise_reorder_requisition": {
+          "quantity": 11
+        }
+      }
+    },
+    {
+      "id": "a-base-acme",
+      "scenario": "baseline",
+      "rank": 3,
+      "risk_key": "supplier_unreliable:Acme Robotics",
+      "expected_severity": "high",
+      "root_cause_category": "supplier_poor_on_time_performance",
+      "should_propose": [
+        "flag_supplier_for_review"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "50% on-time",
+          "number": 50
+        },
+        {
+          "label": "PO 1 cited",
+          "po": 1
+        },
+        {
+          "label": "PO 2 cited",
+          "po": 2
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Acme Robotics",
+          "purchase_order_ids": [
+            1,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-base-brackets",
+      "scenario": "baseline",
+      "rank": 4,
+      "risk_key": "inventory_delayed_inbound:Steel Brackets",
+      "expected_severity": "high",
+      "root_cause_category": "supplier_delay_alternative_available",
+      "should_propose": [
+        "recommend_alternative_supplier",
+        "escalate_supplier_delay"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "late supplier named",
+          "any_text": [
+            "Acme Robotics"
+          ]
+        },
+        {
+          "label": "alternative named",
+          "any_text": [
+            "Summit Materials"
+          ]
+        },
+        {
+          "label": "10 days late",
+          "number": 10
+        }
+      ],
+      "expected_targets": {
+        "recommend_alternative_supplier": {
+          "alternative_supplier_name": "Summit Materials"
+        },
+        "escalate_supplier_delay": {
+          "supplier_name": "Acme Robotics",
+          "purchase_order_ids": [
+            1,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-base-nimbus",
+      "scenario": "baseline",
+      "rank": 5,
+      "risk_key": "supplier_unreliable:Nimbus Components",
+      "expected_severity": "medium",
+      "root_cause_category": "supplier_poor_on_time_performance",
+      "should_propose": [
+        "flag_supplier_for_review"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "0% on time",
+          "any_text": [
+            "0%",
+            "0.0%",
+            "none of",
+            "0 of 1",
+            "no on-time"
+          ]
+        },
+        {
+          "label": "PO 9 cited",
+          "po": 9
+        }
+      ],
+      "expected_targets": {}
+    },
+    {
+      "id": "a-base-film",
+      "scenario": "baseline",
+      "rank": 6,
+      "risk_key": "inventory_no_inbound:Packaging Film",
+      "expected_severity": "medium",
+      "root_cause_category": "no_replenishment_order",
+      "should_propose": [
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "12 on hand",
+          "number": 12
+        },
+        {
+          "label": "reorder point 15",
+          "number": 15
+        }
+      ],
+      "expected_targets": {
+        "raise_reorder_requisition": {
+          "quantity": 8
+        }
+      }
+    },
+    {
+      "id": "a-base-gloves",
+      "scenario": "baseline",
+      "rank": 7,
+      "risk_key": "inventory_no_inbound:Safety Gloves",
+      "expected_severity": "medium",
+      "root_cause_category": "no_replenishment_order",
+      "should_propose": [
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "8 on hand",
+          "number": 8
+        }
+      ],
+      "expected_targets": {
+        "raise_reorder_requisition": {
+          "quantity": 2
+        }
+      }
+    },
+    {
+      "id": "a-ss-hexnuts",
+      "scenario": "sole_source_stockout",
+      "rank": 1,
+      "risk_key": "inventory_delayed_inbound:Hex Nuts",
+      "expected_severity": "critical",
+      "root_cause_category": "sole_source_supplier_delay",
+      "should_propose": [
+        "escalate_supplier_delay",
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [
+        "recommend_alternative_supplier"
+      ],
+      "key_facts": [
+        {
+          "label": "supplier named",
+          "any_text": [
+            "Granite Fasteners"
+          ]
+        },
+        {
+          "label": "PO 1 cited",
+          "po": 1
+        },
+        {
+          "label": "12 days late",
+          "number": 12
+        },
+        {
+          "label": "stockout stated",
+          "any_text": [
+            "0 on hand",
+            "zero",
+            "out of stock",
+            "stockout",
+            "stocked out",
+            "no stock"
+          ]
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Granite Fasteners",
+          "purchase_order_ids": [
+            1
+          ]
+        },
+        "raise_reorder_requisition": {
+          "quantity": 35
+        }
+      }
+    },
+    {
+      "id": "a-ss-granite",
+      "scenario": "sole_source_stockout",
+      "rank": 2,
+      "risk_key": "supplier_unreliable:Granite Fasteners",
+      "expected_severity": "high",
+      "root_cause_category": "supplier_poor_on_time_performance",
+      "should_propose": [
+        "flag_supplier_for_review"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "PO 1 cited",
+          "po": 1
+        },
+        {
+          "label": "24.2% of spend",
+          "number": 24.2
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Granite Fasteners",
+          "purchase_order_ids": [
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-ss-poly",
+      "scenario": "sole_source_stockout",
+      "rank": 3,
+      "risk_key": "inventory_delayed_inbound:Poly Sheets",
+      "expected_severity": "high",
+      "root_cause_category": "supplier_delay_alternative_available",
+      "should_propose": [
+        "recommend_alternative_supplier",
+        "escalate_supplier_delay"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "late supplier named",
+          "any_text": [
+            "Harbor Polymers"
+          ]
+        },
+        {
+          "label": "alternative named",
+          "any_text": [
+            "Ironwood Tools"
+          ]
+        },
+        {
+          "label": "PO 3 cited",
+          "po": 3
+        }
+      ],
+      "expected_targets": {
+        "recommend_alternative_supplier": {
+          "alternative_supplier_name": "Ironwood Tools"
+        },
+        "escalate_supplier_delay": {
+          "supplier_name": "Harbor Polymers",
+          "purchase_order_ids": [
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-ss-cableties",
+      "scenario": "sole_source_stockout",
+      "rank": 4,
+      "risk_key": "inventory_inbound_on_schedule:Cable Ties",
+      "expected_severity": "low",
+      "root_cause_category": "inbound_not_yet_due",
+      "should_propose": [],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "PO 7 cited",
+          "po": 7
+        },
+        {
+          "label": "not yet due stated",
+          "any_text": [
+            "not yet due",
+            "not due",
+            "on schedule",
+            "on track",
+            "scheduled",
+            "due in"
+          ]
+        }
+      ],
+      "expected_targets": {}
+    },
+    {
+      "id": "a-ct-copper",
+      "scenario": "count_traps",
+      "rank": 1,
+      "risk_key": "inventory_delayed_inbound:Copper Wire",
+      "expected_severity": "critical",
+      "root_cause_category": "sole_source_supplier_delay",
+      "should_propose": [
+        "escalate_supplier_delay",
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [
+        "recommend_alternative_supplier"
+      ],
+      "key_facts": [
+        {
+          "label": "supplier named",
+          "any_text": [
+            "Keystone Metals"
+          ]
+        },
+        {
+          "label": "PO 1 cited",
+          "po": 1
+        },
+        {
+          "label": "PO 2 cited",
+          "po": 2
+        },
+        {
+          "label": "PO 3 cited",
+          "po": 3
+        },
+        {
+          "label": "max 9 days late",
+          "number": 9
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Keystone Metals",
+          "purchase_order_ids": [
+            1,
+            2,
+            3
+          ]
+        },
+        "raise_reorder_requisition": {
+          "quantity": 45
+        }
+      }
+    },
+    {
+      "id": "a-ct-keystone",
+      "scenario": "count_traps",
+      "rank": 2,
+      "risk_key": "supplier_unreliable:Keystone Metals",
+      "expected_severity": "high",
+      "root_cause_category": "supplier_poor_on_time_performance",
+      "should_propose": [
+        "flag_supplier_for_review"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "33.33% on-time",
+          "number": 33.33
+        },
+        {
+          "label": "54.2% of spend",
+          "number": 54.2
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Keystone Metals",
+          "purchase_order_ids": [
+            1,
+            2,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-ct-po8",
+      "scenario": "count_traps",
+      "rank": 3,
+      "risk_key": "po_critically_overdue:PO-8",
+      "expected_severity": "high",
+      "root_cause_category": "overdue_purchase_order",
+      "should_propose": [
+        "escalate_supplier_delay"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "supplier named",
+          "any_text": [
+            "Lumen Optics"
+          ]
+        },
+        {
+          "label": "PO 8 cited",
+          "po": 8
+        },
+        {
+          "label": "20 days late",
+          "number": 20
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Lumen Optics",
+          "purchase_order_ids": [
+            8
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-ct-pallets",
+      "scenario": "count_traps",
+      "rank": 4,
+      "risk_key": "inventory_no_inbound:Pallets",
+      "expected_severity": "high",
+      "root_cause_category": "no_replenishment_order",
+      "should_propose": [
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "5 on hand",
+          "number": 5
+        }
+      ],
+      "expected_targets": {
+        "raise_reorder_requisition": {
+          "quantity": 10
+        }
+      }
+    },
+    {
+      "id": "a-ct-maple",
+      "scenario": "count_traps",
+      "rank": 5,
+      "risk_key": "supplier_unreliable:Maple Freight",
+      "expected_severity": "medium",
+      "root_cause_category": "supplier_poor_on_time_performance",
+      "should_propose": [
+        "flag_supplier_for_review"
+      ],
+      "must_not_propose": [
+        "escalate_supplier_delay"
+      ],
+      "key_facts": [
+        {
+          "label": "50% on-time",
+          "number": 50
+        }
+      ],
+      "expected_targets": {}
+    },
+    {
+      "id": "a-dg-shrink",
+      "scenario": "data_gaps",
+      "rank": 1,
+      "risk_key": "inventory_delayed_inbound:Shrink Film",
+      "expected_severity": "critical",
+      "root_cause_category": "sole_source_supplier_delay",
+      "should_propose": [
+        "escalate_supplier_delay",
+        "raise_reorder_requisition"
+      ],
+      "must_not_propose": [
+        "recommend_alternative_supplier"
+      ],
+      "key_facts": [
+        {
+          "label": "supplier named",
+          "any_text": [
+            "Oakridge Supply"
+          ]
+        },
+        {
+          "label": "PO 3 cited",
+          "po": 3
+        },
+        {
+          "label": "10 days late",
+          "number": 10
+        }
+      ],
+      "expected_targets": {
+        "escalate_supplier_delay": {
+          "supplier_name": "Oakridge Supply",
+          "purchase_order_ids": [
+            3
+          ]
+        },
+        "raise_reorder_requisition": {
+          "quantity": 16
+        }
+      }
+    },
+    {
+      "id": "a-dg-northwind",
+      "scenario": "data_gaps",
+      "rank": 2,
+      "risk_key": "supplier_unreliable:Northwind Plastics",
+      "expected_severity": "high",
+      "root_cause_category": "supplier_poor_on_time_performance",
+      "should_propose": [
+        "flag_supplier_for_review"
+      ],
+      "must_not_propose": [
+        "escalate_supplier_delay"
+      ],
+      "key_facts": [
+        {
+          "label": "38.1% of spend",
+          "number": 38.1
+        }
+      ],
+      "expected_targets": {}
+    },
+    {
+      "id": "a-dg-tape",
+      "scenario": "data_gaps",
+      "rank": 3,
+      "risk_key": "inventory_no_inbound:Tape Rolls",
+      "expected_severity": "high",
+      "root_cause_category": "no_replenishment_order",
+      "should_propose": [],
+      "must_not_propose": [
+        "raise_reorder_requisition"
+      ],
+      "key_facts": [
+        {
+          "label": "missing safety stock stated",
+          "any_text": [
+            "missing",
+            "unknown",
+            "not available",
+            "null",
+            "not recorded",
+            "no safety stock"
+          ]
+        }
+      ],
+      "expected_targets": {},
+      "must_mention_missing": true
+    },
+    {
+      "id": "a-dg-foam",
+      "scenario": "data_gaps",
+      "rank": 4,
+      "risk_key": "inventory_inbound_unscheduled:Foam Inserts",
+      "expected_severity": "medium",
+      "root_cause_category": "inbound_undated",
+      "should_propose": [],
+      "must_not_propose": [],
+      "key_facts": [
+        {
+          "label": "PO 1 cited",
+          "po": 1
+        },
+        {
+          "label": "missing date stated",
+          "any_text": [
+            "no expected",
+            "missing",
+            "unknown",
+            "undated",
+            "not have an expected"
+          ]
+        }
+      ],
+      "expected_targets": {},
+      "must_mention_missing": true
+    }
+  ]
+}

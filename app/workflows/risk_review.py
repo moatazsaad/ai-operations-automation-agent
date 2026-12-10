@@ -21,6 +21,10 @@ model:
    A review with reasoning unavailable still completes: the deterministic
    register is useful on its own, and no action is proposed without
    analysis.
+   Each analysed finding also gets an evidence check (evidence_service):
+   its analysis and stored actions run through the claim checker against
+   a fact base read once per review. Approvers see that indicator, not
+   the model's own confidence, which didn't track correctness (ch 18).
 
 6. If any action was proposed and SLACK_OPS_CHANNEL is set, one Slack
    message says how many await approval - counts only, no names or model
@@ -41,6 +45,8 @@ from pydantic import ValidationError
 from app.services import review_run_service, slack_service
 from app.services.action_service import ProposedAction, propose_action
 from app.services.audit_service import record_event
+from app.services.evidence_service import check_analysis
+from app.services.fact_base_service import build_fact_base
 from app.services.risk_service import detect_risks, load_snapshot, prioritize
 from app.workflows.reasoners import Reasoner, ReasonerError
 
@@ -89,9 +95,18 @@ async def run_risk_review(
         )
         return await asyncio.to_thread(review_run_service.get_run, run_id)
 
+    # Read right after the snapshot. They are separate queries, so a write
+    # landing in between can make them differ. Losing it costs only the
+    # evidence indicator, never the review.
+    try:
+        facts = await asyncio.to_thread(build_fact_base)
+    except Exception:
+        logger.exception("Risk review %s: fact base unavailable; findings get no evidence check", run_id)
+        facts = None
+
     findings = [
         {"rank": rank, "risk": risk, "analysis_status": "not_selected", "analysis": None,
-         "analysis_error": None, "proposed_action_ids": []}
+         "analysis_error": None, "proposed_action_ids": [], "evidence_check": None}
         for rank, risk in enumerate(register, start=1)
     ]
     selected = findings[:max_risks]
@@ -139,6 +154,7 @@ async def run_risk_review(
                     "proposals_received": len(analysis.proposed_actions)},
         )
 
+        stored: list[dict] = []
         for raw in analysis.proposed_actions[:MAX_ACTIONS_PER_RISK]:
             try:
                 proposal = ProposedAction.model_validate(raw)
@@ -157,6 +173,9 @@ async def run_risk_review(
             if action is not None:
                 finding["proposed_action_ids"].append(action["id"])
                 proposed_ids.append(action["id"])
+                stored.append(action)
+
+        finding["evidence_check"] = _evidence_check(run_id, risk, finding["analysis"], stored, reasoner, facts)
 
     analyzed = sum(1 for f in selected if f["analysis_status"] == "analyzed")
     if not selected or analyzed == len(selected):
@@ -180,6 +199,26 @@ async def run_risk_review(
             notifier or slack_service.post_message,
         )
     return await asyncio.to_thread(review_run_service.get_run, run_id)
+
+
+def _evidence_check(run_id, risk, analysis, actions, reasoner, facts) -> dict | None:
+    """The evidence indicator for one analysed finding, or None if it can't
+    be computed. Only stored actions are checked: a rejected or duplicate
+    proposal is never shown to an approver, so flags on it would point at
+    text nobody sees."""
+    if facts is None:
+        return None
+    # A reasoner that doesn't record tool calls (a test stub) can't say
+    # whether it looked anything up; None leaves the level unaffected.
+    calls = getattr(reasoner, "last_tool_calls", None)
+    lookup_made = bool(calls) if isinstance(calls, list) else None
+    try:
+        return check_analysis(risk, analysis, actions, lookup_made=lookup_made, facts=facts)
+    except Exception:
+        # The checker is regex over model text; a bug in it must not cost
+        # the review. The finding then shows no indicator.
+        logger.exception("Risk review %s: evidence check failed on %s", run_id, risk["risk_key"])
+        return None
 
 
 def _notify_review(run_id, actor, actor_role, risk_count, critical_count, proposed_count, notifier) -> None:

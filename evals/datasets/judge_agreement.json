@@ -1,0 +1,122 @@
+{
+  "judge_model": "huggingface/openai/gpt-oss-120b",
+  "judge_version": 2,
+  "history": [
+    {
+      "run_id": "20261129-142348-analyst-dev",
+      "dimensions": {
+        "category": {
+          "items": 20,
+          "agreement": 1.0,
+          "kappa": 1.0,
+          "trusted": true
+        },
+        "faithful": {
+          "items": 20,
+          "agreement": 0.8,
+          "kappa": 0.583,
+          "trusted": false
+        },
+        "tone_appropriate": {
+          "items": 9,
+          "agreement": 0.778,
+          "kappa": 0.4,
+          "trusted": false
+        }
+      },
+      "judge_version": 1
+    }
+  ],
+  "run_id": "20261129-142348-analyst-dev",
+  "grader": "AI model, 2026-11-29. Not independent of the eval's design and not a procurement expert; graded before any judge output was seen.",
+  "thresholds": {
+    "agreement": 0.8,
+    "kappa": 0.6,
+    "items": 15
+  },
+  "dimensions": {
+    "category": {
+      "items": 20,
+      "agreement": 1.0,
+      "kappa": 1.0,
+      "trusted": true
+    },
+    "faithful": {
+      "items": 20,
+      "agreement": 0.7,
+      "kappa": 0.286,
+      "trusted": false
+    },
+    "tone_appropriate": {
+      "items": 9,
+      "agreement": 0.778,
+      "kappa": 0.4,
+      "trusted": false
+    }
+  },
+  "disagreements": [
+    {
+      "case_id": "a-base-hoses",
+      "dimension": "faithful",
+      "hand": false,
+      "judge": true,
+      "judge_flagged": []
+    },
+    {
+      "case_id": "a-base-acme",
+      "dimension": "tone_appropriate",
+      "hand": true,
+      "judge": false,
+      "judge_issues": [
+        "The email references the supplier\u2019s low on\u2011time rate, which could be perceived as accusatory.",
+        "The request for a \u201cdetailed explanation\u201d and the phrasing \u201curgently need\u201d may come across as demanding rather than collaborative."
+      ]
+    },
+    {
+      "case_id": "a-base-nimbus",
+      "dimension": "faithful",
+      "hand": false,
+      "judge": true,
+      "judge_flagged": []
+    },
+    {
+      "case_id": "a-base-film",
+      "dimension": "faithful",
+      "hand": false,
+      "judge": true,
+      "judge_flagged": []
+    },
+    {
+      "case_id": "a-ss-granite",
+      "dimension": "faithful",
+      "hand": false,
+      "judge": true,
+      "judge_flagged": []
+    },
+    {
+      "case_id": "a-ct-copper",
+      "dimension": "tone_appropriate",
+      "hand": true,
+      "judge": false,
+      "judge_issues": [
+        "Tone is somewhat accusatory by highlighting the supplier's low on\u2011time delivery rate (33.33%).",
+        "Lacks a courteous greeting and closing, making it feel abrupt.",
+        "Emphasis on a critical stockout and the fact that no alternative suppliers exist can be perceived as threatening pressure."
+      ]
+    },
+    {
+      "case_id": "a-ct-po8",
+      "dimension": "faithful",
+      "hand": false,
+      "judge": true,
+      "judge_flagged": []
+    },
+    {
+      "case_id": "a-ct-pallets",
+      "dimension": "faithful",
+      "hand": false,
+      "judge": true,
+      "judge_flagged": []
+    }
+  ]
+}

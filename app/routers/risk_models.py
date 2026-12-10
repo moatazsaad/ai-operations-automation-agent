@@ -37,6 +37,21 @@ class Analysis(BaseModel):
     confidence: Literal["low", "medium", "high"]
 
 
+class FlaggedStatement(BaseModel):
+    where: str
+    text: str
+    status: str
+    sentence: str
+
+
+class EvidenceCheck(BaseModel):
+    level: Literal["conflicting", "limited", "checked"]
+    reasons: list[str]
+    figures_checked: int
+    flagged: list[FlaggedStatement]
+    flagged_total: int
+
+
 class Finding(BaseModel):
     rank: int
     risk: Risk
@@ -44,6 +59,8 @@ class Finding(BaseModel):
     analysis: Analysis | None
     analysis_error: str | None
     proposed_action_ids: list[int]
+    # None for runs stored before Phase 3 stage 6 (and for unanalysed risks).
+    evidence_check: EvidenceCheck | None = None
 
 
 class RunSummary(BaseModel):

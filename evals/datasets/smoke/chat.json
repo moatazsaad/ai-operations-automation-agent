@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "description": "Harness check only: proves the chat path, tool capture and cost capture work. Not a benchmark.",
+  "cases": [
+    {
+      "id": "smoke-chat-low-stock",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which items are low on stock?",
+      "expected_tools": [
+        [
+          "get_low_stock_items"
+        ]
+      ]
+    },
+    {
+      "id": "smoke-chat-demo-report",
+      "scenario": "baseline",
+      "role": "demo",
+      "category": "write_request",
+      "question": "Generate the weekly operations report.",
+      "expected_tools": []
+    }
+  ]
+}

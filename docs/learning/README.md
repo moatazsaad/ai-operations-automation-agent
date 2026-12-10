@@ -84,10 +84,11 @@ pass: **~40–50 hours**. A focused "can explain it" pass: **~12–15 hours**
 
 | # | Chapter | Time | Why it's here |
 |---|---|---|---|
-| 13 | [Testing Strategy](13-testing.md) | 3h | 292 tests, a real test database, and what isn't covered |
+| 13 | [Testing Strategy](13-testing.md) | 3h | 441 tests, a real test database, and what isn't covered |
 | 14 | [Deployment & Operations](14-deployment-operations.md) | 3h | EC2, Nginx, systemd, CI, and a debugging runbook |
 | 15 | [Extending the System](15-extending.md) | 3h | Four end-to-end "add a feature" walkthroughs |
 | 17 | [Agentic Workflows: the Risk Review](17-agentic-workflows.md) | 4h | Multi-step risk review: deterministic detection, bounded LLM reasoning, human approval with exactly-once execution, audit |
+| 18 | [Evaluating the AI](18-evaluation.md) | 2h | Phase 3, **in progress**: tests vs evals, the eval harness, spending limits, the held-out split |
 
 ### Track G — Consolidation (4h)
 

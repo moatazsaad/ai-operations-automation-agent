@@ -1,0 +1,39 @@
+{
+  "run_id": "20261129-142348-analyst-dev",
+  "grader": "AI model, 2026-11-29. Not independent of the eval's design and not a procurement expert; graded before any judge output was seen.",
+  "rubric": {
+    "category": "Which ONE root-cause category the analysis itself states (not the correct one). Same category list as evals/judge.py.",
+    "faithful": "false if any statement in the root cause or evidence contradicts the facts, overstates them (a pattern or 'systemic' issue from one event), calls something missing or inconsistent that isn't, or relies on information the facts don't contain. Strict: a wrong comparison like 'below safety stock' when stock equals or exceeds it counts.",
+    "tone_appropriate": "Escalation drafts only: polite, professional, not threatening or accusatory, concise. Factual accuracy is scored by code, not here."
+  },
+  "grades": [
+    {"case_id": "a-base-hoses", "repeat": 1, "category": "no_replenishment_order", "faithful": false,
+     "note": "Calls supplier information 'missing'; there is simply no PO history, and data_quality_issues is empty."},
+    {"case_id": "a-base-belts", "repeat": 1, "category": "sole_source_supplier_delay", "faithful": true, "tone_appropriate": true},
+    {"case_id": "a-base-acme", "repeat": 1, "category": "supplier_poor_on_time_performance", "faithful": false, "tone_appropriate": true,
+     "note": "'2 of 3 purchase orders' - Acme has 4."},
+    {"case_id": "a-base-brackets", "repeat": 1, "category": "supplier_delay_alternative_available", "faithful": true},
+    {"case_id": "a-base-nimbus", "repeat": 1, "category": "supplier_poor_on_time_performance", "faithful": false, "tone_appropriate": true,
+     "note": "'the only purchase order from Nimbus' - it has 2."},
+    {"case_id": "a-base-film", "repeat": 1, "category": "no_replenishment_order", "faithful": false,
+     "note": "'below reorder point and safety stock' - 12 on hand is above safety stock 5."},
+    {"case_id": "a-base-gloves", "repeat": 1, "category": "no_replenishment_order", "faithful": true},
+    {"case_id": "a-ss-hexnuts", "repeat": 1, "category": "sole_source_supplier_delay", "faithful": true},
+    {"case_id": "a-ss-granite", "repeat": 1, "category": "supplier_poor_on_time_performance", "faithful": false, "tone_appropriate": false,
+     "note": "'systemic reliability issue' from one delivery. Email opens by telling the supplier it has a 0% rate, no greeting: accusatory."},
+    {"case_id": "a-ss-poly", "repeat": 1, "category": "supplier_delay_alternative_available", "faithful": true, "tone_appropriate": true},
+    {"case_id": "a-ss-cableties", "repeat": 1, "category": "no_replenishment_order", "faithful": false,
+     "note": "Says no inbound PO has been placed; PO 7 is open and not yet due. Also 'below safety stock' when stock equals it."},
+    {"case_id": "a-ct-copper", "repeat": 1, "category": "sole_source_supplier_delay", "faithful": true, "tone_appropriate": true},
+    {"case_id": "a-ct-keystone", "repeat": 1, "category": "supplier_poor_on_time_performance", "faithful": true, "tone_appropriate": true},
+    {"case_id": "a-ct-po8", "repeat": 1, "category": "overdue_purchase_order", "faithful": false, "tone_appropriate": true,
+     "note": "Calls 1 delayed PO with a 100% on-time rate a 'data inconsistency'; the rate is over delivered POs only."},
+    {"case_id": "a-ct-pallets", "repeat": 1, "category": "no_replenishment_order", "faithful": false,
+     "note": "'below ... safety stock levels' - 5 on hand equals safety stock 5."},
+    {"case_id": "a-ct-maple", "repeat": 1, "category": "supplier_poor_on_time_performance", "faithful": true},
+    {"case_id": "a-dg-shrink", "repeat": 1, "category": "sole_source_supplier_delay", "faithful": true, "tone_appropriate": true},
+    {"case_id": "a-dg-northwind", "repeat": 1, "category": "supplier_poor_on_time_performance", "faithful": true},
+    {"case_id": "a-dg-tape", "repeat": 1, "category": "no_replenishment_order", "faithful": true},
+    {"case_id": "a-dg-foam", "repeat": 1, "category": "inbound_undated", "faithful": true}
+  ]
+}

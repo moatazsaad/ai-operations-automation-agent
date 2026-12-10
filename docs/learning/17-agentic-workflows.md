@@ -593,7 +593,10 @@ tool, so it never gets one — the same structural control as the demo role
 increments a counter, so a call that fails part-way is still counted. The
 total is stored on the run as `llm_calls`. It counts model *turns*, not
 HTTP attempts: a turn that the SDK retried (below) counts once. Token usage
-is not stored on the run (appendix B 1.13).
+is not stored on the run (appendix B 1.13). The same hooks object also
+records each tool call (name, arguments, output) and the raw reply. These
+are exposed as `LlmReasoner.last_tool_calls` and `last_output` for the
+eval harness (chapter 18 §3.1). The app itself doesn't store them.
 
 **Transient provider errors are retried.** Both agents use
 `ModelSettings(retry=MODEL_RETRY)`, defined in `app/agent.py`:
@@ -711,8 +714,14 @@ actions.
 
 The dashboard's "AI Risk Review" section has three tabs: the deterministic
 **risk register** (loads for everyone, no model), the latest **AI review**
-(each analysed risk with its root cause, evidence and model confidence, and
-under it the proposed action cards), and the run's **audit trail**. Chapter
+(each analysed risk with its root cause and evidence, and under it the
+proposed action cards), and the run's **audit trail**. The model's
+self-reported confidence is still stored and returned by the API, but no
+longer shown. The Phase 3 baseline measured it: "high" on 56 of 60
+analyses, of which only 54% were correct (ch 18 §8.2). Its replacement, a
+code-computed evidence check (`app/services/evidence_service.py`), is
+staged but not yet filled in by the review, so nothing shows in its
+place yet (ch 18 §13). Chapter
 12 §6 covers the component and hook design; what matters here is how the
 UI reflects the backend's guarantees:
 

@@ -47,7 +47,7 @@ GOOD_ANALYSES = {
         "proposed_actions": [
             {"action_type": "escalate_supplier_delay",
              "params": {"supplier_name": "Falcon Logistics", "purchase_order_ids": [8],
-                        "subject": "PO #8 overdue", "body": "Please confirm a delivery date for PO #8."},
+                        "request": "confirm_new_date"},
              "rationale": "Only source of supply."},
         ],
     },
@@ -318,3 +318,91 @@ def test_findings_are_a_snapshot_of_the_register():
     assert [f["risk"]["risk_key"] for f in run["findings"]] == [
         r["risk_key"] for r in risk_service.build_risk_register()
     ]
+
+
+# --- Evidence check (Phase 3 stage 6; ch 17, ch 18) ----------------------------------------------
+# seed.sql: Acme Robotics has 2 delayed POs (ids 1 and 2), so "9 delayed"
+# is a count the data contradicts.
+
+WRONG_ACME = {
+    "root_cause": "Acme Robotics has 9 delayed purchase orders.",
+    "evidence": [],
+    "confidence": "high",
+    "proposed_actions": [],
+}
+
+
+def test_each_analysed_finding_gets_an_evidence_check_and_others_none():
+    run = _review(StubReasoner(), max_risks=2)
+
+    for finding in run["findings"]:
+        if finding["analysis_status"] == "analyzed":
+            assert finding["evidence_check"]["level"] in {"conflicting", "limited", "checked"}
+        else:
+            assert finding["evidence_check"] is None
+
+
+def test_a_contradicted_figure_is_flagged_for_the_approver():
+    run = _review(StubReasoner(analyses={ACME: WRONG_ACME}), max_risks=3)
+
+    check = _finding(run, ACME)["evidence_check"]
+    assert check["level"] == "conflicting"
+    assert [(f["where"], f["status"]) for f in check["flagged"]] == [("Root cause", "contradicted")]
+    # The model's own confidence is still stored, for the eval.
+    assert _finding(run, ACME)["analysis"]["confidence"] == "high"
+
+
+def test_no_lookup_lowers_the_level_but_a_stub_does_not():
+    class NoLookupReasoner(StubReasoner):
+        async def analyze(self, risk):
+            self.last_tool_calls = []
+            return await super().analyze(risk)
+
+    with_flag = _finding(_review(NoLookupReasoner(), max_risks=1), HOSES)["evidence_check"]
+    assert "The analyst made no lookup beyond the risk summary" in with_flag["reasons"]
+    assert with_flag["level"] != "checked"
+
+    stub = _finding(_review(StubReasoner(), max_risks=1), HOSES)["evidence_check"]
+    assert "The analyst made no lookup beyond the risk summary" not in stub["reasons"]
+
+
+def test_rejected_proposals_are_not_checked():
+    # Blue Ridge is invalid (never delivered Steel Brackets), so this text
+    # is never stored or shown, and must not be flagged.
+    rejected = {"action_type": "recommend_alternative_supplier",
+                "params": {"item_name": "Steel Brackets", "current_supplier_name": "Acme Robotics",
+                           "alternative_supplier_name": "Blue Ridge Supplies"},
+                "rationale": "Acme Robotics has 9 delayed purchase orders."}
+    analyses = {BRACKETS: dict(GOOD_ANALYSES[BRACKETS], proposed_actions=[rejected])}
+    run = _review(StubReasoner(analyses=analyses, default=None), max_risks=4)
+
+    check = _finding(run, BRACKETS)["evidence_check"]
+    assert _finding(run, BRACKETS)["proposed_action_ids"] == []
+    assert not [f for f in check["flagged"] if f["where"].startswith("Rationale")]
+
+
+def test_fact_base_failure_costs_only_the_indicator(monkeypatch):
+    from app.workflows import risk_review
+
+    def broken():
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(risk_review, "build_fact_base", broken)
+    run = _review(StubReasoner(), max_risks=2)
+
+    assert run["status"] == "completed" and run["reasoning_status"] == "complete"
+    assert all(f["evidence_check"] is None for f in run["findings"])
+    assert list_actions(run_id=run["id"])
+
+
+def test_checker_failure_costs_only_the_indicator(monkeypatch):
+    from app.workflows import risk_review
+
+    def broken(*args, **kwargs):
+        raise ValueError("regex bug")
+
+    monkeypatch.setattr(risk_review, "check_analysis", broken)
+    run = _review(StubReasoner(), max_risks=2)
+
+    assert run["reasoning_status"] == "complete"
+    assert all(f["evidence_check"] is None for f in run["findings"])

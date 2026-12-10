@@ -14,7 +14,8 @@ Three guarantees live here:
    recomputed and the model's number is overridden (the correction is
    recorded). An alternative supplier must come from
    risk_service.qualified_suppliers(). PO ids must be currently delayed and
-   belong to the named supplier.
+   belong to the named supplier. An escalation's subject and body are
+   written from the snapshot; the model only chooses what to ask for.
 3. **One approval, one execution.** approve_action() claims the row with a
    conditional UPDATE (`WHERE status = 'proposed'`). Postgres serialises
    concurrent updates to the same row, so exactly one caller wins the
@@ -37,8 +38,9 @@ recommendation are documents for the ERP, which stays the system of record.
 import json
 import logging
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -102,11 +104,22 @@ class _Params(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+EscalationRequest = Literal["confirm_new_date", "explain_delay", "expedite"]
+
+
 class EscalateSupplierDelayParams(_Params):
+    """The model picks the supplier, the POs and what to ask for. The
+    subject and body are written by code from the snapshot (derived
+    params): live and eval drafts written by the model called one late PO
+    "a consistent delay" and claimed impacts the data doesn't show
+    (ch 18 §8.2)."""
+
     supplier_name: str = Field(min_length=1, max_length=200)
     purchase_order_ids: list[int] = Field(min_length=1, max_length=20)
-    subject: str = Field(min_length=1, max_length=200)
-    body: str = Field(min_length=1, max_length=4000)
+    request: EscalationRequest = Field(
+        description="What to ask the supplier: confirm_new_date, explain_delay, or expedite. "
+                    "The email text is written by the system from the purchase order data.",
+    )
 
 
 class RaiseReorderRequisitionParams(_Params):
@@ -173,8 +186,50 @@ def _validate_escalation(risk, p: EscalateSupplierDelayParams, snapshot):
             raise ProposalRejected(f"PO #{po_id} is not part of this risk")
     params = p.model_dump()
     params["purchase_order_ids"] = ids
+    params["subject"], params["body"] = _escalation_text(p.supplier_name, [delayed[i] for i in ids], p.request)
     label = ", ".join(f"#{i}" for i in ids)
     return f"Escalate delay to {p.supplier_name} (PO {label})", params, []
+
+
+_REQUEST_TEXT = {
+    "confirm_new_date": ("please confirm a new delivery date",
+                         "Could you please confirm a new delivery date for {each}?"),
+    "explain_delay": ("please explain the delay",
+                      "Could you please let us know the reason for the delay and the current status of {each}?"),
+    "expedite": ("request to expedite",
+                 "Could you please let us know whether {these} can be expedited, and the earliest date you "
+                 "can deliver?"),
+}
+
+
+def _escalation_text(supplier: str, pos: list[dict], request: str) -> tuple[str, str]:
+    """Subject and body from snapshot rows only: PO ids, items, expected
+    dates and days late, stated "as of" the snapshot date so the text stays
+    true after approval. No model text, and no claims beyond the rows: no
+    impact, no pattern, no deadline, no consequence."""
+    # Every PO here is delayed, so expected + days_late is the snapshot's
+    # CURRENT_DATE (risk_service.load_snapshot computes days_late from it).
+    first = pos[0]
+    as_of = date.fromisoformat(first["expected_delivery_date"]) + timedelta(days=first["days_late"])
+    plural = len(pos) > 1
+    label = ", ".join(f"#{po['purchase_order_id']}" for po in pos)
+    summary, ask = _REQUEST_TEXT[request]
+    subject = f"Purchase order{'s' if plural else ''} {label} past expected delivery date - {summary}"
+    lines = [
+        f"- PO #{po['purchase_order_id']}: {po['item_name']}, expected {po['expected_delivery_date']}, "
+        f"{po['days_late']} day{'s' if po['days_late'] != 1 else ''} past the expected date"
+        for po in pos
+    ]
+    body = (
+        f"Hello {supplier},\n\n"
+        f"As of {as_of.isoformat()}, our records show the following purchase "
+        f"order{'s' if plural else ''} as not yet delivered:\n\n"
+        + "\n".join(lines) + "\n\n"
+        + ask.format(each="each of these orders" if plural else "this order",
+                     these="these orders" if plural else "this order")
+        + "\n\nThank you."
+    )
+    return subject, body
 
 
 def _validate_requisition(risk, p: RaiseReorderRequisitionParams, snapshot):
@@ -326,6 +381,11 @@ class ActionSpec:
     # and the late supplier behind Steel Brackets - and the live validation
     # saw both risks propose escalating the same two POs to Acme.
     dedupe_on: str | None
+    # Params the validator writes and the params model doesn't accept. Dropped
+    # from a proposal before validation (a model may still send them), and
+    # from the stored params before re-validation at approval - where the
+    # stored values, the text the approver saw, are what gets executed.
+    derived: frozenset = frozenset()
 
 
 ACTION_CATALOG: dict[str, ActionSpec] = {
@@ -334,8 +394,10 @@ ACTION_CATALOG: dict[str, ActionSpec] = {
         frozenset({INVENTORY_DELAYED_INBOUND, SUPPLIER_UNRELIABLE, PO_CRITICALLY_OVERDUE}),
         _validate_escalation,
         _execute_escalation,
-        "Draft an escalation to a supplier about specific delayed purchase orders.",
+        "Draft an escalation to a supplier about specific delayed purchase orders. Choose what to ask "
+        "for; the system writes the email from the purchase order data.",
         "supplier_name",
+        frozenset({"subject", "body"}),
     ),
     "raise_reorder_requisition": ActionSpec(
         RaiseReorderRequisitionParams,
@@ -379,12 +441,18 @@ def validate_proposal(risk: dict, proposal: ProposedAction, snapshot: dict) -> V
         raise ProposalRejected("Unknown action type")
     if risk["risk_type"] not in spec.applies_to:
         raise ProposalRejected(f"{proposal.action_type} does not apply to {risk['risk_type']} risks")
+    raw = dict(proposal.params)
+    dropped = sorted(key for key in spec.derived if key in raw)
+    for key in dropped:
+        del raw[key]
     try:
-        params = spec.params_model.model_validate(proposal.params)
+        params = spec.params_model.model_validate(raw)
     except ValidationError as exc:
         fields = sorted({".".join(str(p) for p in err["loc"]) or "params" for err in exc.errors()})
         raise ProposalRejected(f"Invalid parameters: {', '.join(fields)}") from None
     title, clean_params, corrections = spec.validate(risk, params, snapshot)
+    if dropped:
+        corrections = [f"model-written {', '.join(dropped)} replaced by text written from the data"] + corrections
     # Built from validated params, so the target is a canonical name from the data.
     dedupe_key = f"{spec.dedupe_on}={clean_params[spec.dedupe_on]}" if spec.dedupe_on else f"risk={risk['risk_key']}"
     return ValidatedAction(proposal.action_type, title, proposal.rationale, clean_params, dedupe_key, corrections)
@@ -607,13 +675,21 @@ def _execute(action: dict, actor: str, notifier, snapshot_loader) -> dict:
     if risk is None:
         raise ExecutionError("Stale: the risk this action addressed is no longer present")
 
-    proposal = ProposedAction(action_type=action["action_type"], params=action["params"], rationale=action["rationale"])
+    spec = ACTION_CATALOG[action["action_type"]]
+    stored = action["params"]
+    # Derived params are re-checked by re-validation but not re-written:
+    # what executes is the text the approver read, which states its own
+    # "as of" date. An escalation stored before derived params existed
+    # has no `request`, so it fails closed here as invalid.
+    inputs = {k: v for k, v in stored.items() if k not in spec.derived}
+    proposal = ProposedAction(action_type=action["action_type"], params=inputs, rationale=action["rationale"])
     try:
         validated = validate_proposal(risk, proposal, snapshot)
     except ProposalRejected as exc:
         raise ExecutionError(f"Stale: {exc}") from None
 
-    outcome = ACTION_CATALOG[action["action_type"]].execute(action["id"], validated.params, risk, actor, notifier)
+    params = {**validated.params, **{k: stored[k] for k in spec.derived if k in stored}}
+    outcome = spec.execute(action["id"], params, risk, actor, notifier)
     if validated.corrections:
         outcome["corrections_at_execution"] = validated.corrections
     return outcome

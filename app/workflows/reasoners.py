@@ -138,8 +138,10 @@ Rules:
   in the evidence that it is missing, and lower your confidence.
 - For recommend_alternative_supplier, the alternative must be one of
   qualified_suppliers. If that list is empty, do not propose it.
-- An escalation body is a draft for a human to review and send. Keep it
-  short, factual, and polite, and cite the purchase order numbers.
+- For escalate_supplier_delay, choose the request (confirm_new_date,
+  explain_delay or expedite) and list the delayed purchase order ids. The
+  system writes the email from the purchase order data; do not write a
+  subject or body. Explain your choice of request in the rationale.
 - Nothing you propose has happened yet, and each action is approved or
   rejected separately. Never write in any text that an action has been
   taken - not "raised", "escalated", "drafted" or "flagged". Describe the
@@ -167,15 +169,39 @@ def build_prompt(risk: dict) -> str:
 # --- The LLM implementation -------------------------------------------------------------
 
 
+# Tool output kept per call. The analyst's tools return a few KB; the cap
+# only stops one runaway result from bloating an eval transcript.
+MAX_RECORDED_TOOL_OUTPUT = 20_000
+
+
 class _CallCounter(RunHooks):
     """Counts model calls as they start, so a run that fails part-way is
-    still counted accurately."""
+    still counted accurately. Also records each tool call - name, arguments
+    and output, in order - for the evaluation harness (evals/), which
+    scores tool use and treats tool outputs as known facts."""
 
     def __init__(self):
         self.calls = 0
+        self.tool_calls: list[dict] = []
 
     async def on_llm_start(self, context, agent, system_prompt, input_items) -> None:
         self.calls += 1
+
+    async def on_tool_start(self, context, agent, tool) -> None:
+        # MCP tools run as function tools, whose context carries the raw
+        # JSON arguments; other contexts don't, hence getattr.
+        self.tool_calls.append({
+            "name": getattr(tool, "name", "unknown"),
+            "arguments": getattr(context, "tool_arguments", None),
+            "output": None,
+        })
+
+    async def on_tool_end(self, context, agent, tool, result) -> None:
+        name = getattr(tool, "name", "unknown")
+        for call in reversed(self.tool_calls):
+            if call["name"] == name and call["output"] is None:
+                call["output"] = str(result)[:MAX_RECORDED_TOOL_OUTPUT]
+                break
 
 
 class LlmReasoner:
@@ -191,6 +217,9 @@ class LlmReasoner:
             from app.agent import build_model
             model = build_model()
         self.llm_calls = 0
+        # Set by each analyze() call, for the caller to read afterwards.
+        self.last_tool_calls: list[dict] = []
+        self.last_output: str | None = None
         self._max_turns = max_turns
         from app.agent import MODEL_RETRY
         settings = ModelSettings(temperature=0, retry=MODEL_RETRY)
@@ -211,8 +240,10 @@ class LlmReasoner:
 
     async def analyze(self, risk: dict) -> RiskAnalysis:
         counter = _CallCounter()
+        self.last_tool_calls, self.last_output = counter.tool_calls, None
         try:
             result = await Runner.run(self._analyst, build_prompt(risk), max_turns=self._max_turns, hooks=counter)
+            self.last_output = str(result.final_output)
             try:
                 return parse_analysis(str(result.final_output))
             except ReasonerError as first_error:
@@ -221,6 +252,7 @@ class LlmReasoner:
                     "content": f"{first_error}. Reply again with ONLY the JSON object described in your instructions.",
                 }]
                 repaired = await Runner.run(self._formatter, repair_input, max_turns=1, hooks=counter)
+                self.last_output = str(repaired.final_output)
                 try:
                     return parse_analysis(str(repaired.final_output))
                 except ReasonerError as second_error:

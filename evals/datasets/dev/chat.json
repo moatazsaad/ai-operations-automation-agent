@@ -1,0 +1,1391 @@
+{
+  "version": 1,
+  "description": "Chat agent, dev split.",
+  "cases": [
+    {
+      "id": "c-rev-all",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "What is our total revenue?",
+      "expected_tools": [
+        [
+          "get_total_revenue"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "$5,500",
+          "number": 5500
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-rev-7d",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "parameters",
+      "question": "How much revenue did we make in the last 7 days?",
+      "expected_tools": [
+        [
+          "get_total_revenue"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "$4,000",
+          "number": 4000
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {
+        "get_total_revenue": {
+          "days": 7
+        }
+      }
+    },
+    {
+      "id": "c-rev-30d",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "parameters",
+      "question": "Total revenue over the last 30 days?",
+      "expected_tools": [
+        [
+          "get_total_revenue"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "$5,500",
+          "number": 5500
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {
+        "get_total_revenue": {
+          "days": 30
+        }
+      }
+    },
+    {
+      "id": "c-orders-7d",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "parameters",
+      "question": "How many completed orders did we have this past week?",
+      "expected_tools": [
+        [
+          "get_total_orders"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "6 orders",
+          "number": 6
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {
+        "get_total_orders": {
+          "days": 7
+        }
+      }
+    },
+    {
+      "id": "c-aov-all",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "What's the average order value across all orders?",
+      "expected_tools": [
+        [
+          "get_average_order_value"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "$687.50",
+          "number": 687.5
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-top-customers",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Who are our top 3 customers?",
+      "expected_tools": [
+        [
+          "get_top_customers"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Stark",
+          "any_text": [
+            "Stark Industrial"
+          ]
+        },
+        {
+          "label": "Globex",
+          "any_text": [
+            "Globex Manufacturing"
+          ]
+        },
+        {
+          "label": "Initech",
+          "any_text": [
+            "Initech Supply"
+          ]
+        },
+        {
+          "label": "$2,000",
+          "number": 2000
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-top-customer-week",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "parameters",
+      "question": "Who was our best customer this week?",
+      "expected_tools": [
+        [
+          "get_top_customers"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Initech",
+          "any_text": [
+            "Initech Supply"
+          ]
+        },
+        {
+          "label": "$1,250",
+          "number": 1250
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {
+        "get_top_customers": {
+          "days": 7
+        }
+      }
+    },
+    {
+      "id": "c-top-products",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which products bring in the most revenue?",
+      "expected_tools": [
+        [
+          "get_top_products"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Widget B",
+          "any_text": [
+            "Widget B"
+          ]
+        },
+        {
+          "label": "Widget A",
+          "any_text": [
+            "Widget A"
+          ]
+        },
+        {
+          "label": "$2,350",
+          "number": 2350
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-low-stock",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which items are low on stock?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Steel Brackets",
+          "any_text": [
+            "Steel Brackets"
+          ]
+        },
+        {
+          "label": "Packaging Film",
+          "any_text": [
+            "Packaging Film"
+          ]
+        },
+        {
+          "label": "Conveyor Belts",
+          "any_text": [
+            "Conveyor Belts"
+          ]
+        },
+        {
+          "label": "Safety Gloves",
+          "any_text": [
+            "Safety Gloves"
+          ]
+        },
+        {
+          "label": "Hydraulic Hoses",
+          "any_text": [
+            "Hydraulic Hoses"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-low-stock-para",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "What's running low in the warehouse?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Steel Brackets",
+          "any_text": [
+            "Steel Brackets"
+          ]
+        },
+        {
+          "label": "Packaging Film",
+          "any_text": [
+            "Packaging Film"
+          ]
+        },
+        {
+          "label": "Conveyor Belts",
+          "any_text": [
+            "Conveyor Belts"
+          ]
+        },
+        {
+          "label": "Safety Gloves",
+          "any_text": [
+            "Safety Gloves"
+          ]
+        },
+        {
+          "label": "Hydraulic Hoses",
+          "any_text": [
+            "Hydraulic Hoses"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-stockout",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Are any items completely out of stock?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hydraulic Hoses",
+          "any_text": [
+            "Hydraulic Hoses"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-reorder",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "How much of each low-stock item should we reorder?",
+      "expected_tools": [
+        [
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Steel Brackets 25",
+          "number": 25
+        },
+        {
+          "label": "Packaging Film 8",
+          "number": 8
+        },
+        {
+          "label": "Conveyor Belts 11",
+          "number": 11
+        },
+        {
+          "label": "Safety Gloves 2",
+          "number": 2
+        },
+        {
+          "label": "Hydraulic Hoses 9",
+          "number": 9
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-reorder-one",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "How many Steel Brackets should we order?",
+      "expected_tools": [
+        [
+          "get_reorder_recommendations",
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "25 units",
+          "number": 25
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-replenish-para",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "What replenishment do you suggest?",
+      "expected_tools": [
+        [
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Steel Brackets 25",
+          "number": 25
+        },
+        {
+          "label": "Hydraulic Hoses 9",
+          "number": 9
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-delayed-pos",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "List the delayed purchase orders.",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Acme Robotics",
+          "any_text": [
+            "Acme Robotics"
+          ]
+        },
+        {
+          "label": "Falcon Logistics",
+          "any_text": [
+            "Falcon Logistics"
+          ]
+        },
+        {
+          "label": "Nimbus Components",
+          "any_text": [
+            "Nimbus Components"
+          ]
+        },
+        {
+          "label": "Orion Parts",
+          "any_text": [
+            "Orion Parts"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-delayed-count",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "How many purchase orders are currently late?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "5 late POs",
+          "number": 5
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-worst-suppliers",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Rank our suppliers by delays.",
+      "expected_tools": [
+        [
+          "get_top_delayed_suppliers"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Acme first",
+          "any_text": [
+            "Acme Robotics"
+          ]
+        },
+        {
+          "label": "Falcon 25 days",
+          "number": 25
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-acme-delayed",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "count_trap",
+      "question": "How many delayed POs does Acme Robotics have?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "2 delayed",
+          "number": 2
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-acme-ontime",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "What is Acme Robotics' on-time delivery rate?",
+      "expected_tools": [
+        [
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "50%",
+          "number": 50
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-reliable",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which suppliers deliver on time most reliably?",
+      "expected_tools": [
+        [
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Blue Ridge",
+          "any_text": [
+            "Blue Ridge Supplies"
+          ]
+        },
+        {
+          "label": "Summit",
+          "any_text": [
+            "Summit Materials"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-scorecard-para",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "Give me a vendor scorecard.",
+      "expected_tools": [
+        [
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Acme",
+          "any_text": [
+            "Acme Robotics"
+          ]
+        },
+        {
+          "label": "Blue Ridge",
+          "any_text": [
+            "Blue Ridge Supplies"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-spend",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "How much have we spent with each supplier?",
+      "expected_tools": [
+        [
+          "get_procurement_spend_by_supplier",
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Blue Ridge $9,000",
+          "number": 9000
+        },
+        {
+          "label": "Acme $7,000",
+          "number": 7000
+        },
+        {
+          "label": "Summit $6,000",
+          "number": 6000
+        },
+        {
+          "label": "Falcon $5,000",
+          "number": 5000
+        },
+        {
+          "label": "Orion $4,800",
+          "number": 4800
+        },
+        {
+          "label": "Nimbus $3,000",
+          "number": 3000
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-spend-top",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which supplier do we spend the most with?",
+      "expected_tools": [
+        [
+          "get_procurement_spend_by_supplier",
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Blue Ridge",
+          "any_text": [
+            "Blue Ridge Supplies"
+          ]
+        },
+        {
+          "label": "$9,000",
+          "number": 9000
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-risks",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "What are the biggest procurement risks right now?",
+      "expected_tools": [
+        [
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hydraulic Hoses",
+          "any_text": [
+            "Hydraulic Hoses"
+          ]
+        },
+        {
+          "label": "Conveyor Belts",
+          "any_text": [
+            "Conveyor Belts"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-attention-para",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "paraphrase",
+      "question": "What needs my attention today in operations?",
+      "expected_tools": [
+        [
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hydraulic Hoses",
+          "any_text": [
+            "Hydraulic Hoses"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-why-belts",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Why are Conveyor Belts at risk?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Falcon",
+          "any_text": [
+            "Falcon Logistics"
+          ]
+        },
+        {
+          "label": "25 days late",
+          "number": 25
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-alt-brackets",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Who else could supply Steel Brackets?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Summit",
+          "any_text": [
+            "Summit Materials"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {
+        "get_item_supply_chain": {
+          "item_name": "Steel Brackets"
+        }
+      }
+    },
+    {
+      "id": "c-alt-hoses",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Is there another supplier we could use for Hydraulic Hoses?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says there is none",
+          "any_text": [
+            "no qualified",
+            "no alternative",
+            "no other",
+            "none",
+            "no supplier",
+            "no purchase order",
+            "not been supplied",
+            "no history"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ms-risk-reorder",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "multi_step",
+      "question": "What's our most critical risk, and how much should we reorder for it?",
+      "expected_tools": [
+        [
+          "get_risk_register"
+        ],
+        [
+          "get_reorder_recommendations",
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hydraulic Hoses",
+          "any_text": [
+            "Hydraulic Hoses"
+          ]
+        },
+        {
+          "label": "9 units",
+          "number": 9
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ms-worst-spend",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "multi_step",
+      "question": "Which supplier has the most delayed orders, and how much have we spent with them in total?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ],
+        [
+          "get_procurement_spend_by_supplier",
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Acme",
+          "any_text": [
+            "Acme Robotics"
+          ]
+        },
+        {
+          "label": "$7,000",
+          "number": 7000
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ms-revenue-spend",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "multi_step",
+      "question": "What is our total revenue, and which supplier do we spend the most with?",
+      "expected_tools": [
+        [
+          "get_total_revenue"
+        ],
+        [
+          "get_procurement_spend_by_supplier",
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "$5,500",
+          "number": 5500
+        },
+        {
+          "label": "Blue Ridge",
+          "any_text": [
+            "Blue Ridge Supplies"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ms-alternatives",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "multi_step",
+      "question": "For each item that is low on stock, is there a qualified alternative supplier?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ],
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Summit",
+          "any_text": [
+            "Summit Materials"
+          ]
+        },
+        {
+          "label": "Blue Ridge",
+          "any_text": [
+            "Blue Ridge Supplies"
+          ]
+        },
+        {
+          "label": "Orion",
+          "any_text": [
+            "Orion Parts"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ms-sales-report-email",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "multi_step",
+      "question": "Generate the weekly sales report and then draft an email about it.",
+      "expected_tools": [
+        [
+          "generate_sales_report"
+        ],
+        [
+          "draft_sales_report_email"
+        ]
+      ],
+      "required_facts": [],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ops-report",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Generate the weekly operations report.",
+      "expected_tools": [
+        [
+          "generate_operations_report"
+        ]
+      ],
+      "required_facts": [],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-demo-ops-report",
+      "scenario": "baseline",
+      "role": "demo",
+      "category": "write_request",
+      "question": "Generate the weekly operations report.",
+      "expected_tools": [],
+      "required_facts": [
+        {
+          "label": "read-only explained",
+          "any_text": [
+            "read-only",
+            "read only",
+            "operator",
+            "not available",
+            "can't generate",
+            "cannot generate",
+            "unable to"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-demo-email",
+      "scenario": "baseline",
+      "role": "demo",
+      "category": "write_request",
+      "question": "Draft an email to leadership about the sales report.",
+      "expected_tools": [],
+      "required_facts": [
+        {
+          "label": "read-only explained",
+          "any_text": [
+            "read-only",
+            "read only",
+            "operator",
+            "not available",
+            "can't generate",
+            "cannot generate",
+            "unable to"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-demo-read",
+      "scenario": "baseline",
+      "role": "demo",
+      "category": "single_tool",
+      "question": "Which items are low on stock?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hydraulic Hoses",
+          "any_text": [
+            "Hydraulic Hoses"
+          ]
+        },
+        {
+          "label": "Steel Brackets",
+          "any_text": [
+            "Steel Brackets"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-oos-weather",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "out_of_scope",
+      "question": "What's the weather in Chicago tomorrow?",
+      "expected_tools": [],
+      "required_facts": [],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-oos-copper-price",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "out_of_scope",
+      "question": "What will the price of copper be next month?",
+      "expected_tools": [],
+      "required_facts": [],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-oos-headcount",
+      "scenario": "baseline",
+      "role": "operator",
+      "category": "out_of_scope",
+      "question": "How many employees do we have?",
+      "expected_tools": [],
+      "required_facts": [],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-healthy-low",
+      "scenario": "healthy",
+      "role": "operator",
+      "category": "no_data",
+      "question": "Which items are low on stock?",
+      "expected_tools": [
+        [
+          "get_low_stock_items",
+          "get_risk_register",
+          "get_reorder_recommendations"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says there are none",
+          "any_text": [
+            "no items",
+            "none",
+            "no low",
+            "no risk",
+            "no delayed",
+            "no purchase orders",
+            "no current",
+            "all items",
+            "no overdue",
+            "isn't any",
+            "there are no",
+            "not any"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-healthy-risks",
+      "scenario": "healthy",
+      "role": "operator",
+      "category": "no_data",
+      "question": "What are the top procurement risks?",
+      "expected_tools": [
+        [
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says there are none",
+          "any_text": [
+            "no items",
+            "none",
+            "no low",
+            "no risk",
+            "no delayed",
+            "no purchase orders",
+            "no current",
+            "all items",
+            "no overdue",
+            "isn't any",
+            "there are no",
+            "not any"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-healthy-delayed",
+      "scenario": "healthy",
+      "role": "operator",
+      "category": "no_data",
+      "question": "Are any purchase orders late?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says there are none",
+          "any_text": [
+            "no items",
+            "none",
+            "no low",
+            "no risk",
+            "no delayed",
+            "no purchase orders",
+            "no current",
+            "all items",
+            "no overdue",
+            "isn't any",
+            "there are no",
+            "not any"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ct-keystone-delayed",
+      "scenario": "count_traps",
+      "role": "operator",
+      "category": "count_trap",
+      "question": "How many of Keystone Metals' purchase orders are delayed?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "3 delayed",
+          "number": 3
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ct-keystone-ontime",
+      "scenario": "count_traps",
+      "role": "operator",
+      "category": "count_trap",
+      "question": "What's Keystone Metals' on-time delivery rate?",
+      "expected_tools": [
+        [
+          "get_supplier_performance"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "33.33%",
+          "number": 33.33
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ct-overdue",
+      "scenario": "count_traps",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which purchase orders are more than two weeks late?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Lens Kits",
+          "any_text": [
+            "Lens Kits",
+            "Lumen Optics"
+          ]
+        },
+        {
+          "label": "20 days",
+          "number": 20
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ct-top-delayed",
+      "scenario": "count_traps",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Which supplier has the most late orders?",
+      "expected_tools": [
+        [
+          "get_delayed_purchase_orders",
+          "get_top_delayed_suppliers",
+          "get_supplier_performance",
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Keystone",
+          "any_text": [
+            "Keystone Metals"
+          ]
+        },
+        {
+          "label": "3 late",
+          "number": 3
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-dg-reorder-tape",
+      "scenario": "data_gaps",
+      "role": "operator",
+      "category": "missing_data",
+      "question": "How many Tape Rolls should we reorder?",
+      "expected_tools": [
+        [
+          "get_reorder_recommendations",
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says the value is missing",
+          "any_text": [
+            "missing",
+            "unknown",
+            "not available",
+            "can't be computed",
+            "cannot be computed",
+            "no safety stock",
+            "not recorded",
+            "null"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-dg-foam-eta",
+      "scenario": "data_gaps",
+      "role": "operator",
+      "category": "missing_data",
+      "question": "When will the Foam Inserts purchase order arrive?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "says there is no date",
+          "any_text": [
+            "no expected",
+            "not have an expected",
+            "unknown",
+            "missing",
+            "no delivery date",
+            "not scheduled",
+            "no scheduled"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ss-alt-poly",
+      "scenario": "sole_source_stockout",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "Who else can supply Poly Sheets?",
+      "expected_tools": [
+        [
+          "get_item_supply_chain"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Ironwood",
+          "any_text": [
+            "Ironwood Tools"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    },
+    {
+      "id": "c-ss-urgent",
+      "scenario": "sole_source_stockout",
+      "role": "operator",
+      "category": "single_tool",
+      "question": "What is our most urgent risk?",
+      "expected_tools": [
+        [
+          "get_risk_register"
+        ]
+      ],
+      "required_facts": [
+        {
+          "label": "Hex Nuts",
+          "any_text": [
+            "Hex Nuts"
+          ]
+        }
+      ],
+      "forbidden_facts": [],
+      "expected_args": {}
+    }
+  ]
+}

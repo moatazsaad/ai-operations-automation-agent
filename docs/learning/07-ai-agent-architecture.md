@@ -120,6 +120,14 @@ LLM_MODEL=huggingface/openai/gpt-oss-20b:parasail     # pin one HF provider
 LLM_MODEL=huggingface/openai/gpt-oss-120b             # the larger model
 ```
 
+**A measured candidate.** `huggingface/deepseek-ai/DeepSeek-V4-Flash-0731`
+was evaluated against the default with the same prompts, tools and cases
+(ch 18 §9). It works with the MCP tools and the analyst's JSON contract
+unchanged. On the dev set it was more complete, made far more lookups
+and, with hand correction, had more fully correct cases. It is about 3×
+the analyst cost and 4× the analyst latency. **The default is still
+`gpt-oss-20b`**: switching waits on a held-out check and your approval.
+
 **Why this matters architecturally:** model choice is a deployment decision
 rather than a code dependency. It used to be a hard-coded string, pinned to
 `:fireworks-ai` — and that route stopped working: the router no longer

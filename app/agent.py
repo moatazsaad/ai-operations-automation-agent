@@ -88,7 +88,10 @@ def create_operations_agent(
     mcp_server,
     read_only: bool = False,
     read_only_notice: str = READ_ONLY_NOTICE,
+    model=None,
 ) -> Agent:
+    # `model` exists for the evaluation harness (evals/), which wraps the
+    # model to enforce its spending limit. Everything else uses the default.
     # Return an agent that uses MCP tools
     return Agent(
         name="operations_agent",
@@ -134,7 +137,7 @@ def create_operations_agent(
     """
     + (read_only_notice if read_only else ""),
         # Attach model
-        model=build_model(),
+        model=model or build_model(),
         model_settings=ModelSettings(retry=MODEL_RETRY),
 
         # Attach MCP server to call MCP tools
