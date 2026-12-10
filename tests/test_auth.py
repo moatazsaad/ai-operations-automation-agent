@@ -288,3 +288,9 @@ def test_demo_account_cannot_generate_reports_without_public_demo(client, monkey
 
     assert client.get("/auth/session").json()["can_generate_reports"] is False
     assert client.post("/generate-operations-report").status_code == 403
+
+
+def test_api_responses_are_never_cached(client):
+    assert client.get("/auth/session").headers["cache-control"] == "no-store"
+    _login(client, OPERATOR_USERNAME, OPERATOR_PASSWORD)
+    assert client.get("/api/metrics/low-stock-items").headers["cache-control"] == "no-store"

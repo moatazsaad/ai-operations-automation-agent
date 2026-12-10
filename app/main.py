@@ -135,6 +135,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Every response here is per-user and changes with the data, so tell
+# browsers and proxies never to store one. Without it a browser may reuse
+# a heuristic-cached copy: on deploy day a cached HTML answer for
+# /auth/session left the dashboard looping.
+@app.middleware("http")
+async def no_store(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
 # Rate limiting, layered under authentication - see app/security.py.
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)

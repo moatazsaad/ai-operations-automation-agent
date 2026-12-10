@@ -91,8 +91,13 @@ server {
     root /var/www/aiops;      # the Next.js static export
     index index.html;
 
+    location /_next/static/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
     }
 
     location ~ ^/(api/|auth/|run-agent|generate-report|generate-operations-report|reports/|slack/events|docs|openapi.json) {
@@ -108,7 +113,7 @@ server {
 }
 ```
 
-Four things doing real work:
+Five things doing real work (the fifth is at the end):
 
 **1. Same origin for frontend and API.** This is what makes
 `SameSite=Strict` cookies work with no CORS exception, and why
@@ -126,6 +131,13 @@ more LLM round trips (chapter 9); a slow one would otherwise be cut off as a
 **4. Port 8000 is never exposed.** The security group permits 80/443 only.
 uvicorn binds `127.0.0.1`, so even a misconfigured firewall wouldn't expose
 it. Two layers.
+
+**5. Cache headers.** Without any, browsers cache by guesswork. On the
+redesign's deploy day that kept visitors on the old page, and one browser
+even answered `/auth/session` with a cached HTML page, which left the
+dashboard looping (appendix B 7.12). Now HTML is `no-cache` (always
+revalidated), hashed build files under `/_next/static/` are cached for a
+year, and every API response carries `Cache-Control: no-store` from FastAPI.
 
 ---
 

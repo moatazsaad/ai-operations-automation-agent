@@ -220,6 +220,8 @@ API being down or the session expiring) is the common case.
 
 ### Session state
 
+Two settings matter here. `retryOnMount: false`: after a failed check, a component that mounts later must not refetch by itself, or the gate (spinner, then login screen, then spinner) fetches on every swap and never stops. And every API call uses `cache: "no-store"`, while the API sends `Cache-Control: no-store`, so a browser never answers a session check from its cache (appendix B 7.12). If the check fails outright, the gate shows "Can't reach the control tower right now" with a Try again button instead of a login form that couldn't work either.
+
 ```ts
 export function useSession() {
   const query = useQuery<SessionResponse>({

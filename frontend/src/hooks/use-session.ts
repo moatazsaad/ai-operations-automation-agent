@@ -31,6 +31,10 @@ export function useSession() {
     // the login screen appears instead of every request failing.
     refetchOnWindowFocus: true,
     retry: false,
+    // After a failed check, a component that mounts later must not fetch
+    // again by itself. Otherwise the gate swaps screens on every attempt,
+    // each swap mounts a new watcher, and the requests never stop.
+    retryOnMount: false,
   });
 
   return {
@@ -44,6 +48,9 @@ export function useSession() {
     canGenerateReports: query.data?.can_generate_reports === true,
     guestAvailable: query.data?.guest_available === true,
     isError: query.isError,
+    error: query.error,
+    retry: query.refetch,
+    isRetrying: query.isFetching,
   };
 }
 

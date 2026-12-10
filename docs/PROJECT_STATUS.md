@@ -9,7 +9,7 @@
 | **Branch** | `checkpoint/phase-1-2` (from `main`; not pushed) |
 | **Current state** | Phase 1 complete · documentation complete · **Phase 2 complete** (all 8 stages) · **live validation complete** · [pre-commit review and fixes](#pre-commit-review) complete — see the [stage log](#phase-2-stage-log) |
 | **Development** | **Phase 3 (AI evaluation) in progress, uncommitted** — stages 1–5 of 7 ✅ done (harness, datasets, scorers, judge, **GPT-OSS-20B baseline**) + a requested **GPT-OSS-20B vs DeepSeek-V4-Flash comparison** ✅ done. DeepSeek measured better on dev, but the default is unchanged pending your decision. Stage 6 partly staged, not wired in. **Spend $0.2617 of $2.00.** Next: your decisions, then stage 6. See [Phase 3](#phase-3--ai-evaluation-in-progress) |
-| **Backend tests** | **474 passed** in ~30 s (2026-12-09, after merging GitHub `main`) |
+| **Backend tests** | **480 passed** in ~33 s (2026-12-10, after the public demo and the cache fix) |
 | **Live LLM** | ✅ **Validated** — `gpt-oss-20b` via the Hugging Face router, after $5 of credits were added. 19 live reviews + a 24/24 API smoke test: ~40 s, 18–25K tokens and **$0.0007–0.0009 billed per review**; chat ~$0.0001 per question. Accuracy reviewed by hand, not by a scored eval ([stage 8](#stage-8--live-validation)) |
 | **Frontend** | `eslint` clean · `npm run build` (incl. `tsc`) succeeds · phone-width layout check 18/18 at 360px and 390px (`frontend/scripts/check-mobile-layout.cjs`, not in CI) |
 | **Committed** | **One local checkpoint commit** on `checkpoint/phase-1-2` with all of Phase 1, the docs, Phase 2 and the fixes below (`git log -1` shows the hash). **Not pushed** |
@@ -700,7 +700,7 @@ MCP tool code; never log Slack payload contents.
 
 ## 5. Test results
 
-Command: `python -m pytest` · Result: **474 passed in ~30 s** · Last run 2026-12-09, after merging GitHub `main` (adds its synthetic-seed and standalone-parity tests). Frontend `npm run lint` and `npm run build` pass.
+Command: `python -m pytest` · Result: **480 passed in ~33 s** · Last run 2026-12-10, after merging GitHub `main` (adds its synthetic-seed and standalone-parity tests). Frontend `npm run lint` and `npm run build` pass.
 
 | File | Tests | Covers |
 |---|---|---|

@@ -51,7 +51,9 @@ export class ForbiddenError extends Error {
 // can't be reached at all; say that in words a person can act on.
 async function send(path: string, init: RequestInit): Promise<Response> {
   try {
-    return await fetch(`${API_BASE_URL}${path}`, { credentials: CREDENTIALS, ...init });
+    // no-store: API answers are per-user and live. It also skips any copy a
+    // browser cached before the server said not to.
+    return await fetch(`${API_BASE_URL}${path}`, { credentials: CREDENTIALS, cache: "no-store", ...init });
   } catch {
     throw new Error("Can't reach the server. Check your connection and try again.");
   }
