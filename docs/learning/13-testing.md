@@ -508,7 +508,7 @@ the error branch.
 ## 10. CI
 
 ```yaml
-# .github/workflows/ci.yml
+# .github/workflows/tests.yml
 jobs:
   backend:
     services:
@@ -624,7 +624,7 @@ infrastructure is often where the subtlest problems live.
 
 9. **Add Python linting to CI.** Add `ruff` to `requirements-dev.txt` and a
    `ruff check app tests` step. Fix or explicitly ignore what it finds —
-   expect unused imports and the leftover `app/database/test_db.py`.
+   expect unused imports and the leftover `app/database/check_connection.py`.
 
 ---
 
@@ -698,7 +698,7 @@ will survive a framework upgrade.
 
 A: `ruff` first — there's no Python linting or type checking at all right now,
 and it's the cheapest signal available; it would immediately flag things like
-the leftover `app/database/test_db.py` script. Then coverage reporting, so
+the leftover `app/database/check_connection.py` script. Then coverage reporting, so
 gaps are visible rather than remembered. Then the Slack handler tests, which
 are the biggest uncovered block of real branching logic — about 170 lines of
 dedupe, approval gating and keyword routing, all testable by monkeypatching

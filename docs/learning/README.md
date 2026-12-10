@@ -187,7 +187,7 @@ frontend/src/
 tests/                        292 tests against a real test database
 scripts/hash_password.py      generates PBKDF2 hashes for .env
 deploy/nginx.conf.example     reference reverse-proxy config
-.github/workflows/ci.yml      backend tests + frontend lint/build
+.github/workflows/tests.yml      backend tests + frontend lint/build
 ```
 
 ---

@@ -589,7 +589,7 @@ a freshness check is usually the pragmatic answer.
 6. **Pick one appendix-B item and fix it.** Good first candidates: bound
    `processed_event_ids`; add `Query(ge=1, le=20)` to the `limit` parameter;
    move the Slack channel id to an environment variable; delete
-   `app/database/test_db.py`.
+   `app/database/check_connection.py`.
 
 ---
 

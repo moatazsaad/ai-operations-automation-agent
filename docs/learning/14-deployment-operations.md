@@ -11,8 +11,8 @@ Everything so far assumed the code runs. This chapter covers **how it runs in
 production**, why that topology was chosen, the two configuration details that
 break things silently, and a debugging runbook.
 
-> **Scope note.** This describes the deployment as documented in the root
-> `README.md` and `deploy/nginx.conf.example`. Nothing in this chapter should
+> **Scope note.** This describes the deployment as documented in
+> `docs/REFERENCE.md` and `deploy/nginx.conf.example`. Nothing in this chapter should
 > be executed against a live server as part of studying it — the exercises are
 > explicitly local.
 
@@ -272,7 +272,7 @@ in turn requires fixing the in-memory state (§7).
 
 ### CI stops before deploy
 
-`.github/workflows/ci.yml` runs backend tests and a frontend lint/build. It
+`.github/workflows/tests.yml` runs backend tests and a frontend lint/build. It
 does **not** deploy — deployment is manual. For a single-instance portfolio
 project that's a reasonable boundary; the honest next step is a workflow that
 builds the frontend, rsyncs it, and restarts the service on a tagged release.

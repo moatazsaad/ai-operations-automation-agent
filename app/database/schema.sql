@@ -7,6 +7,10 @@
 -- audit log. Do NOT run this against a database that already holds data
 -- you want to keep.
 --
+-- All data in this project is synthetic. Two loaders fill it:
+-- seed.sql (small fixture the tests assert on) and seed_synthetic.py
+-- (the larger demo dataset, which also applies this file).
+--
 -- Apply with:
 --   psql "$DATABASE_URL" -f app/database/schema.sql
 --   psql "$DATABASE_URL" -f app/database/seed.sql   -- optional synthetic data
@@ -29,8 +33,9 @@ CREATE TABLE customers (
 );
 
 CREATE TABLE products (
-    id   SERIAL PRIMARY KEY,
-    name TEXT NOT NULL
+    id       SERIAL PRIMARY KEY,
+    name     TEXT NOT NULL,
+    category TEXT             -- set by seed_synthetic.py
 );
 
 CREATE TABLE orders (
@@ -48,13 +53,14 @@ CREATE INDEX idx_orders_status_date ON orders (status, order_date);
 
 CREATE TABLE suppliers (
     id   SERIAL PRIMARY KEY,
-    name TEXT NOT NULL
+    name TEXT NOT NULL UNIQUE
 );
 
 CREATE TABLE purchase_orders (
     id                     SERIAL PRIMARY KEY,
     supplier_id            INTEGER NOT NULL REFERENCES suppliers(id),
     item_name              TEXT NOT NULL,
+    order_date             DATE,  -- set by seed_synthetic.py
     expected_delivery_date DATE NOT NULL,
     actual_delivery_date   DATE,
     status                 TEXT NOT NULL DEFAULT 'open',

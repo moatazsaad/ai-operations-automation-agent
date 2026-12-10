@@ -1,8 +1,7 @@
-name: CI
+name: tests
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -11,8 +10,9 @@ jobs:
     runs-on: ubuntu-latest
 
     # The suite runs against a real Postgres rather than mocks, so the SQL
-    # in app/services/ is actually exercised. schema.sql + seed.sql are
-    # applied by tests/conftest.py.
+    # in app/services/ is actually exercised. tests/conftest.py builds a
+    # separate ai_ops_test database and applies schema.sql + seed.sql.
+    # Also runs the parity test against the standalone procurement-mcp server.
     services:
       postgres:
         image: postgres:16
@@ -47,10 +47,28 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+          pip install -r requirements-dev.txt -e ./procurement-mcp
 
       - name: Run tests
         run: python -m pytest -v
+
+  procurement-mcp:
+    # The standalone MCP server on its own: no database, no demo dependencies.
+    name: procurement-mcp (${{ matrix.os }}, Python ${{ matrix.python }})
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install "./procurement-mcp[test]"
+      - run: python -m pytest -q procurement-mcp/tests
 
   frontend:
     name: Frontend build

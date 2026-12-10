@@ -94,7 +94,7 @@ Consequences of stdio you should be able to state:
 
 - **The server must not print to stdout.** stdout *is* the protocol channel. A
   stray `print()` in a tool corrupts the stream. Logging must go to stderr.
-  (This project's service layer has no prints — but `app/database/test_db.py`
+  (This project's service layer has no prints — but `app/database/check_connection.py`
   does, which is one more reason it's not imported anywhere.)
 - **Lifecycle is tied to the parent.** Kill FastAPI, the subprocess dies.
 - **No network exposure.** Nothing listens on a port; nothing to firewall.

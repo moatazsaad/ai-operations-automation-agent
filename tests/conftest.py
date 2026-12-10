@@ -144,5 +144,18 @@ def _apply_schema_and_seed() -> None:
         conn.close()
 
 
+
+@pytest.fixture(scope="module")
+def restore_fixture_data():
+    """For a module that loads seed_synthetic.py's larger dataset.
+
+    That loader rebuilds the test database with 20 suppliers and 300 POs;
+    every other module asserts on seed.sql's small fixture. Re-apply
+    schema.sql + seed.sql when the module finishes.
+    """
+    yield
+    _apply_schema_and_seed()
+
+
 _ensure_test_database_exists()
 _apply_schema_and_seed()

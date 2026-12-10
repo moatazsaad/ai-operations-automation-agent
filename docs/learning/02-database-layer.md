@@ -484,9 +484,9 @@ grep -rn "get_connection" app/ --include=*.py
 ```
 
 You should see only the two metrics services plus `init_db.py` and the legacy
-`app/database/test_db.py`.
+`app/database/check_connection.py`.
 
-> `app/database/test_db.py` is a **leftover manual script**, not a test. It
+> `app/database/check_connection.py` is a **leftover manual script**, not a test. It
 > has no asserts, runs `SELECT * FROM customers` at import, and prints rows.
 > It is excluded from the suite because `pytest.ini` sets `testpaths = tests`.
 > Listed in [appendix B](appendix-b-limitations.md) as cleanup.

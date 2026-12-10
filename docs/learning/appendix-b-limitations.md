@@ -102,7 +102,7 @@ cleanliness, consistency, or polish.
 
 | # | Limitation | Severity | Where | Fix |
 |---|---|---|---|---|
-| 5.1 | **`app/database/test_db.py` is a leftover script**, not a test — no asserts, runs a query and prints at import. Excluded only by `testpaths`. | Low | — | Delete |
+| 5.1 | ~~**`app/database/test_db.py` is a leftover script**, not a test~~ **Renamed** on `main` to `check_connection.py`: still a manual script that prints at import, but no longer named like a test. | — | `app/database/` | — |
 | 5.2 | **`slack_service.py` is dead code.** `build_slack_report_notification` is never called; message text is built inline in three places. | Low | — | Use it, or delete |
 | 5.3 | **`email_service` is misnamed.** It writes a draft file; nothing sends email. Also a **fixed filename**, so each call overwrites the last. | Low | `email_service.py` | Rename; timestamp the file |
 | 5.4 | **`draft_sales_report_email` used for operations reports** — the template says "Weekly Sales Report". | Low | `email_service.py` | Parameterise the subject |
@@ -225,6 +225,7 @@ When code and this guide disagree, **the guide is the bug**. Record fixes here.
 | 2026-11-29 | Ch 2 implied `schema.sql` describes the configured database; a schema-only comparison shows the live tables are looser (4.13) | B | logged |
 | 2026-11-29 | Appendix B 7.7 blamed the data tables for the phone-width overflow; the tables already scroll in their own container, and the header was the only cause | 12, B | yes |
 | 2026-11-29 | Ch 11 §6 said `jwt.decode` checks only `exp`; it also rejects a future `iat`, which caused intermittent 401s | 11, 13 | yes |
+| 2026-12-09 | Merge with GitHub `main`: `ci.yml` became `tests.yml`, `test_db.py` became `check_connection.py`, and the root README became a short case study, with the detailed reference moved to `docs/REFERENCE.md` | 2, 8, 12, 13, 14, 15, B, README | yes |
 | 2026-12-09 | Frontend redesign: ch 12 listed the old dashboard components (`kpi-cards`, `ai-insights`, `recommended-actions`, `ask-agent-panel`, `section`) and the "AI Insights" label | 12, B, README | yes |
 | 2026-11-29 | Live validation: the guide said the analyst was unverified and quoted the dead `:fireworks-ai` route; the dedupe index, notification params, MCP launch and retry all changed | 0, 2, 7, 8, 9, 10, 13, 14, 16, 17, A, B, README | yes |
 

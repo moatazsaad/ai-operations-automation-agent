@@ -713,7 +713,7 @@ uses a global install. Wiring it into CI means adding `playwright` as a
 dev dependency and a browser-install step. It checks layout only, not
 behaviour.
 
-What CI does enforce (`.github/workflows/ci.yml`):
+What CI does enforce (`.github/workflows/tests.yml`):
 
 ```yaml
 - name: Lint

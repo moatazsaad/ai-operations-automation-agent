@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "procurement-mcp"
+version = "0.1.0"
+description = "MCP server with procurement tools: late POs, supplier delays and on-time rates, spend, low stock and reorder quantities. Every number comes from SQL, never from the model."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "Moataz Saadeldin" }]
+keywords = ["mcp", "procurement", "supply-chain", "purchase-orders", "ai-agents"]
+dependencies = ["mcp>=1.26,<2"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+procurement-mcp = "procurement_mcp.server:main"
+
+[project.urls]
+Source = "https://github.com/moatazsaad/ai-operations-automation-agent/tree/main/procurement-mcp"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/procurement_mcp"]
