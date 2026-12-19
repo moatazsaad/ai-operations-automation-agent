@@ -1,5 +1,7 @@
 # Chapter 13 — Testing Strategy
 
+> The December verification passed 545 backend tests with isolated PostgreSQL 16. Regression cases cover malformed proposals, stored draft selection, threshold equality, missing values and tool-independent answer scoring. See the [December evaluation](../../evals/reports/stage-6.md).
+
 **Study time:** ~3 hours
 **Prerequisites:** Chapters 2, 5, 11
 

@@ -1,5 +1,7 @@
 # Chapter 17 — Agentic Workflows: the Risk Review
 
+> The workflow now checks the analysis and stored actions against source facts. Reviewers see flagged statements. The model chooses an escalation request and application code writes the email from purchase orders. See the [December evaluation](../../evals/reports/stage-6.md).
+
 > **Build status.** Phase 2 is complete: every section below describes code
 > that exists in the repository. The risk analyst has been **validated
 > against the live model** (`gpt-oss-20b` through the Hugging Face router):

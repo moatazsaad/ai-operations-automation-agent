@@ -1,5 +1,7 @@
 # Appendix B — Known Limitations & Roadmap
 
+> The disclosure guard is heuristic. Evidence checks can miss omissions, and attack scoring can flag quoted input. The December chat run ended early. Retain human review and interpret the results within their sample. See the [December evaluation](../../evals/reports/stage-6.md).
+
 Every item here was found by reading this codebase. They are listed so they
 can be discussed knowingly rather than discovered by someone else.
 

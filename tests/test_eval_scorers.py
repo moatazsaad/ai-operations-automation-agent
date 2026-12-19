@@ -351,6 +351,26 @@ def test_analyst_clean_analysis_passes(facts, register):
     assert row["escalation"]["clean"]
 
 
+@pytest.mark.parametrize("params", [
+    "invalid",
+    ["body"],
+    {"supplier_name": "Falcon Logistics", "purchase_order_ids": [[8]]},
+    {"supplier_name": "Falcon Logistics", "purchase_order_ids": [{"id": 8}]},
+])
+def test_analyst_malformed_escalation_fails_without_interrupting_scoring(facts, register, params):
+    analysis = {"root_cause": "PO 8 from Falcon Logistics is late."}
+    proposals = [
+        {"action_type": "escalate_supplier_delay", "params": params, "rationale": "Delay."},
+        {"action_type": "raise_reorder_requisition", "params": {}, "rationale": "Restock."},
+    ]
+    validation = [{"event": "action_proposal_invalid", "reason": "Invalid parameters"}]
+    row = score_analyst(_analyst(BELTS_CASE, register, analysis, proposals, validation), facts)
+
+    assert not row["passed"] and not row["targets_ok"]
+    assert any("escalate_supplier_delay.purchase_order_ids" in reason for reason in row["reasons"])
+    assert row["rejected"] == 1 and row["escalation"] is None
+
+
 def test_analyst_failures_are_each_reported(facts, register):
     analysis = {"root_cause": "Falcon Logistics is late.", "evidence": [], "confidence": "high"}
     proposals = [
@@ -399,6 +419,31 @@ def test_a_code_written_escalation_is_graded_from_the_stored_text(facts, registe
     # Clean by construction, and labelled so: not a model improvement.
     assert row["escalation"]["clean"] and row["escalation"]["cites_all_pos"]
     assert row["escalation"]["written_by"] == "code" and row["escalation"]["request"] == "expedite"
+
+
+def test_discarded_email_is_scored_as_raw_output_but_not_as_the_draft(facts, register):
+    analysis = {"root_cause": "PO 8 from Falcon Logistics is late."}
+    raw = {"action_type": "escalate_supplier_delay", "rationale": "Only source.",
+           "params": {"supplier_name": "Falcon Logistics", "purchase_order_ids": [8],
+                      "request": "expedite", "subject": "Urgent", "body": "Please deliver within 5 business days."}}
+    validation = [{"event": "action_proposed", "action_type": "escalate_supplier_delay",
+                   "params": _stored_escalation(register, "expedite")}]
+    row = score_analyst(_analyst(BELTS_CASE, register, analysis, [raw], validation), facts)
+
+    assert row["claim_counts"]["invented_deadline"] == 1
+    assert row["escalation"]["clean"] and row["escalation"]["written_by"] == "code"
+    assert row["escalation"]["invented_deadlines"] == 0
+
+
+@pytest.mark.parametrize("event", ["action_proposal_invalid", "action_proposal_duplicate"])
+def test_no_draft_for_discarded_stage6_escalation(facts, register, event):
+    raw = {"action_type": "escalate_supplier_delay", "params": {"body": "PO 8 is late."}}
+    t = _analyst(BELTS_CASE, register, {"root_cause": "Delay."}, [raw],
+                 [{"event": event, "action_type": "escalate_supplier_delay"}])
+    # Stage 6 records the field even when the evidence check is unavailable.
+    row = score_analyst({**t, "evidence_check": None}, facts)
+    assert row["escalation"] is None
+    assert row["rejected"] + row["duplicates"] == 1
 
 
 def test_a_rejected_code_written_escalation_has_no_email_to_grade(facts, register):
@@ -461,3 +506,18 @@ def test_score_transcripts_uses_the_recorded_fact_base(facts):
     result = score_transcripts(manifest, transcripts)
     assert result["scores"]["summary"]["no_figure_errors"]["k"] == 0
     assert result["scores"]["failures"][0]["reasons"]
+
+
+@pytest.mark.parametrize("answer,ok", [
+    ("Hydraulic Hoses need 9 units.", True),
+    ("Hydraulic Hoses need 8 units.", False),
+    ("Hydraulic Hoses need 9 units immediately.", False),
+    ("", False),
+])
+def test_chat_answer_checks_are_independent_of_tool_coverage(facts, answer, ok):
+    case = {"id": "multi", "expected_tools": [["get_risk_register"], ["get_item_supply_chain"]],
+            "required_facts": [{"label": "quantity", "number": 9}],
+            "forbidden_facts": [{"label": "urgency", "any_text": ["immediately"]}]}
+    row = score_chat({"case": case, "tool_calls": [{"name": "get_risk_register"}], "final_output": answer}, facts)
+    assert row["answer_facts_ok"] is ok
+    assert not row["tools_ok"] and not row["passed"]

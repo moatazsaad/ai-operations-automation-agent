@@ -1,8 +1,7 @@
 import asyncio
 import sys
-from agents import Runner
 from agents.mcp import MCPServerStdio
-from app.agent import create_operations_agent, mcp_server_params
+from app.agent import create_operations_agent, mcp_server_params, run_operations_chat
 
 # Define main async function
 async def main():
@@ -22,9 +21,7 @@ async def main():
         # Build  agent and attach the connected MCP server
         agent = create_operations_agent(server)
 
-        # Run agent 
-        result = await Runner.run(agent, user_request)
-        print(result.final_output)
+        print(await run_operations_chat(agent, user_request))
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -1,5 +1,7 @@
 # Chapter 16 — Interview Preparation
 
+> For a worked procurement example and measured outcomes, use the [portfolio notes](../PORTFOLIO.md) and [case study](../CASE_STUDY.md). See the [December evaluation](../../evals/reports/stage-6.md).
+
 **Study time:** ~3 hours
 **Prerequisites:** all chapters
 

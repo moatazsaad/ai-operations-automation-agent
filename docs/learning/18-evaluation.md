@@ -1,11 +1,8 @@
 # Chapter 18 — Evaluating the AI (Phase 3)
 
-> **Status: being built, stage by stage.** This chapter describes only what
-> exists. Stages 1–5 are done: the harness, the datasets, the deterministic
-> scorers, the judge with its agreement check, and the GPT-OSS-20B
-> baseline. A GPT-OSS-20B vs DeepSeek-V4-Flash comparison was added on
-> request (§9). The stage 6 fixes are partly staged and not wired in; §13
-> lists what is *not built*.
+The baseline and model comparison below document the original experiment.
+See [the December development results](../../evals/reports/stage-6.md)
+for the latest measured outcomes and §13 for implementation changes.
 
 ---
 
@@ -929,30 +926,26 @@ it.
 - **The fact base duplicates the business definitions** (§6.1). It is
   pinned by tests, but it is a second implementation.
 
-## 13. Not built yet
+## 13. Evidence and approval in the application
 
-These are the approved remaining stages, listed so the gap is visible.
+The evaluation and application share fact construction and claim checks.
+During a risk review the workflow checks the explanation and stored actions.
+The reviewer can inspect flagged text and the reason for each warning.
+Contradictions take priority. Without relevant usable tool output the evidence
+level remains limited. A checked finding can still omit a required fact.
 
-**Staged for stage 6, not wired in.** Nothing calls these yet, so no
-behaviour has changed:
+For supplier escalations the model selects a request. Application code writes
+the draft from order records. Fact and tone checks use the same stored draft,
+excluding rejected or duplicate proposals. Injection checks retain raw output.
 
-- `app/services/claim_check_service.py`, a copy of
-  `evals/scorers/claims.py` at the scorer freeze;
-- `app/services/fact_base_service.py`, a copy of `evals/facts.py`;
-- `app/services/evidence_service.py`, the evidence indicator
-  (conflicting / limited / checked) and the flagged statements, tested
-  in `tests/test_evidence_service.py`;
-- an optional `evidence_check` field on the `Finding` model, `None`
-  until the review fills it;
-- its frontend type, and a UI block that only renders when the field is
-  present. The model confidence is no longer shown.
+Chat reports separate tool selection from answer checks. An answer must be
+nonempty, contain required facts, avoid forbidden facts and pass available
+claim checks to earn `answer_facts_ok`. Missing tool calls still affect the
+original pass metric. This preserves comparisons with older reports.
 
-These are not built:
-
-| Stage | What |
-|---|---|
-| 6 | Code-written escalation body, code-computed evidence indicator instead of the model's confidence, live "unverified figure" warnings; the "after" run (held-out `--purpose final`) and a before/after report |
-| 7 | This chapter completed; chapters 13, 16, 17 and the appendices updated |
+The [development review](../../evals/reports/stage-6.md) covers the incomplete
+chat run and limits of the evidence. A final held-out comparison requires a
+separate run and consumes the remaining use for each suite.
 
 ## 14. Running it
 

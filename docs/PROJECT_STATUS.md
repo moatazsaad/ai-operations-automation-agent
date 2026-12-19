@@ -1,5 +1,7 @@
 # Project Status
 
+> Historical snapshot. For the current branch, release status and evaluation results, see the [project log](PROJECT_PROGRESS.md) and [development review](../evals/reports/stage-6.md).
+
 **AI Operations Automation Agent** — procurement and operations control tower.
 
 | | |

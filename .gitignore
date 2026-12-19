@@ -15,7 +15,7 @@ __pycache__/
 cron.log
 
 # Generated reports
-reports/
+/reports/
 
 # OS/editor files
 .DS_Store

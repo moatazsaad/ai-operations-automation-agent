@@ -4,7 +4,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from slack_sdk import WebClient
-from agents import Runner
 from agents.mcp import MCPServerStdio, create_static_tool_filter
 from dotenv import load_dotenv
 from slowapi.errors import RateLimitExceeded
@@ -15,7 +14,9 @@ import hmac
 import hashlib
 import logging
 from app.services.report_service import build_sales_report
-from app.agent import READ_ONLY_NOTICE, SLACK_READ_ONLY_NOTICE, create_operations_agent, mcp_server_params
+from app.agent import (
+    READ_ONLY_NOTICE, SLACK_READ_ONLY_NOTICE, create_operations_agent, mcp_server_params, run_operations_chat,
+)
 from app.services.operations_report_service import build_operations_report
 from app.routers.metrics import router as metrics_router
 from app.routers.reports import router as reports_router
@@ -226,11 +227,7 @@ async def run_agent(
     # Build the MCP-connected agent, scoped to the caller's role
     agent = get_agent(read_only=not principal.is_operator)
 
-    # Run the agent with the user prompt
-    result = await Runner.run(agent, agent_request.prompt)
-
-    # Return the final agent output
-    return {"response": result.final_output}
+    return {"response": await run_operations_chat(agent, agent_request.prompt)}
 
 # Define an endpoint to directly generate the weekly procurement/operations
 # report. It writes files, so it's operator-only, except that PUBLIC_DEMO
@@ -422,12 +419,12 @@ async def slack_events(request: Request):
                 agent = get_agent(read_only=True, read_only_notice=SLACK_READ_ONLY_NOTICE)
 
                 # Run the agent on the cleaned Slack message text
-                result = await Runner.run(agent, cleaned_text)
+                answer = await run_operations_chat(agent, cleaned_text)
 
                 # Send the agent's final response back to the same Slack channel
                 slack_client.chat_postMessage(
                     channel=channel,
-                    text=result.final_output,
+                    text=answer,
                 )
 
             # Catch any unexpected error while processing the Slack event

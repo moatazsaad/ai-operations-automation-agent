@@ -1,5 +1,7 @@
 # Appendix A — Glossary
 
+> **Checked evidence** means a relevant lookup returned usable data and the checker found no conflict. **Limited evidence** indicates insufficient support. **Conflicting evidence** indicates a detected discrepancy. See the [December evaluation](../../evals/reports/stage-6.md).
+
 Terms as they are used **in this project**, with the file where each shows up.
 
 ---

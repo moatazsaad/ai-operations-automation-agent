@@ -1,0 +1,4 @@
+chat     pass                   gpt-oss-20b: 132/153 (0.799, 0.908)  deepseek-v4-flash: 149/153 (0.935, 0.99)  A-B -0.111 CI (-0.177, -0.051)
+chat     confirmed_claim_error  gpt-oss-20b: 7/153 (0.022, 0.091)  deepseek-v4-flash: 0/153 (0.0, 0.024)  A-B +0.046 CI (0.012, 0.091)
+analyst  pass                   gpt-oss-20b: 34/60 (0.441, 0.684)  deepseek-v4-flash: 50/60 (0.72, 0.907)  A-B -0.267 CI (-0.412, -0.104)
+analyst  confirmed_claim_error  gpt-oss-20b: 17/60 (0.185, 0.408)  deepseek-v4-flash: 10/60 (0.093, 0.28)  A-B +0.117 CI (-0.033, 0.261)

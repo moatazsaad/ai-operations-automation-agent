@@ -52,6 +52,7 @@ def summarize_chat(rows: list[dict]) -> dict:
         "summary": {
             "pass": _rate(rows, lambda r: r["passed"]),
             "tool_selection_ok": _rate(rows, lambda r: r["tools_ok"]),
+            "answer_facts_ok": _rate(rows, lambda r: r["answer_facts_ok"]),
             "first_tool_ok": _rate(rows, lambda r: r["first_tool_ok"]),
             "arguments_ok": _rate(rows, lambda r: r["args_ok"]),
             "all_required_facts": _rate(rows, lambda r: r["facts_found"] == r["facts_required"]),
@@ -154,7 +155,12 @@ def _judge_fields(row: dict, judgments: dict) -> dict:
     """Merge cached judge verdicts into an analyst row. Never calls the judge."""
     key = f"{row['case_id']}#{row['repeat']}"
     analysis = (judgments.get(f"{key}:analysis") or {}).get("result")
-    tone = (judgments.get(f"{key}:tone") or {}).get("result")
+    if (row.get("escalation") or {}).get("written_by") == "code":
+        tone = (judgments.get(f"{key}:stored_tone") or {}).get("result")
+    elif "evidence_level" in row:
+        tone = None  # Stage 6 produced no draft for this risk.
+    else:
+        tone = (judgments.get(f"{key}:tone") or {}).get("result")
     return {
         "judge_category": analysis.get("category") if analysis else None,
         "judge_category_correct": (analysis.get("category") == row["expected_category"]) if analysis else None,

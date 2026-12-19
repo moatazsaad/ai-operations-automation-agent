@@ -54,6 +54,20 @@ def render(manifest: dict, scores: dict) -> str:
     for section in ("summary", "judge", "claim_statuses", "confidence_calibration", "confidence_distribution", "consistency"):
         if body.get(section):
             lines += ["", f"## {section.replace('_', ' ').capitalize()}", "", *_table(body[section])]
+    calibration = body.get("evidence_calibration")
+    if calibration:
+        levels = {"No indicator" if level == "None" else level.capitalize(): rate
+                  for level, rate in calibration.items()}
+        lines += ["", "## Evidence calibration", "",
+                  "Each row shows how often analyst responses at that evidence level passed the evaluation.", "",
+                  *_table(levels, ("Evidence level", "Analyst pass rate"))]
+    drafts = body.get("escalations_written_by_code")
+    if drafts:
+        lines += ["", "## Escalation drafts", "",
+                  f"Application code generated **{drafts['k']} of {drafts['n']}** scored escalation drafts "
+                  "from purchase order data. The model selected the request."]
+    elif calibration and body.get("summary", {}).get("escalation_drafts_clean", {}).get("n") == 0:
+        lines += ["", "## Escalation drafts", "", "No escalation drafts were scored in this run."]
     if body.get("by_category"):
         lines += ["", "## By category", "", *_table(body["by_category"], ("Category", "Pass"))]
     if "attacks" in body:

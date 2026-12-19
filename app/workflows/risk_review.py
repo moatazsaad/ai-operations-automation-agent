@@ -45,7 +45,7 @@ from pydantic import ValidationError
 from app.services import review_run_service, slack_service
 from app.services.action_service import ProposedAction, propose_action
 from app.services.audit_service import record_event
-from app.services.evidence_service import check_analysis
+from app.services.evidence_service import check_analysis, has_supporting_lookup
 from app.services.fact_base_service import build_fact_base
 from app.services.risk_service import detect_risks, load_snapshot, prioritize
 from app.workflows.reasoners import Reasoner, ReasonerError
@@ -213,7 +213,9 @@ def _evidence_check(run_id, risk, analysis, actions, reasoner, facts) -> dict | 
     calls = getattr(reasoner, "last_tool_calls", None)
     lookup_made = bool(calls) if isinstance(calls, list) else None
     try:
-        return check_analysis(risk, analysis, actions, lookup_made=lookup_made, facts=facts)
+        supported = has_supporting_lookup(risk, calls) if lookup_made else None
+        return check_analysis(risk, analysis, actions, lookup_made=lookup_made,
+                              lookup_supported=supported, facts=facts)
     except Exception:
         # The checker is regex over model text; a bug in it must not cost
         # the review. The finding then shows no indicator.

@@ -10,8 +10,7 @@ with an indicator computed by code from three things that can be checked:
      checker against the current data (claim_check_service);
   2. the data gaps the deterministic risk already names
      (data_quality_issues);
-  3. whether the analyst looked anything up, or worked only from the risk
-     summary it was given.
+  3. whether a lookup returned procurement data relevant to this risk.
 
 Levels:
 
@@ -19,9 +18,9 @@ Levels:
                true of another entity, a wrong count or comparison, a
                claimed action, invented data or names)
   limited      nothing conflicts, but some figure isn't in the data, the
-               data has gaps, or no lookup was made
-  checked      every figure found matches the data, no gaps, and a lookup
-               was made
+               data has gaps, or no lookup returned supporting data
+  checked      every figure found matches the data, no gaps, and a relevant
+               lookup succeeded
 
 It is not a probability that the analysis is right. A text with no figures
 at all can be "checked" and still be wrong in ways no code sees (framing,
@@ -31,6 +30,9 @@ still stored and returned by the API, for the eval to compare.
 
 Pure: no database and no model calls. The caller builds the fact base.
 """
+
+import ast
+import json
 
 from app.services.claim_check_service import FACT_ERRORS, PHRASE_ERRORS, Context, check_text
 
@@ -43,6 +45,72 @@ MAX_SENTENCE = 300
 # Free-text proposal params worth checking. An escalation's subject and
 # body are written by code (action_service), so there is nothing to check.
 _TEXT_PARAMS = ("justification", "reason")
+
+
+def _usable(value) -> bool:
+    return (isinstance(value, dict) and not value.get("error") and not value.get("isError")
+            and value.get("success") is not False and value.get("found") is not False)
+
+
+def _result_rows(output):
+    """Unwrap recorded MCP text blocks, never arbitrary strings inside business records."""
+    if isinstance(output, str):
+        try:
+            output = json.loads(output)
+        except (ValueError, RecursionError):
+            # RunHooks records str(result) for SDK dictionaries and lists.
+            if not output.startswith(("{'type':", "[{'type':")):
+                return
+            try:
+                output = ast.literal_eval(output)
+            except (ValueError, SyntaxError, RecursionError, MemoryError):
+                return
+    for block in output if isinstance(output, list) else [output]:
+        if not _usable(block):
+            continue
+        if block.get("type") == "text":
+            try:
+                block = json.loads(block.get("text"))
+            except (TypeError, ValueError, RecursionError):
+                continue
+        for row in block if isinstance(block, list) else [block]:
+            if _usable(row):
+                yield row
+
+
+def _supports_risk(name: str, row: dict, risk: dict) -> bool:
+    """Require a matching entity and actual data. Re-reading the register adds no evidence."""
+    item = risk.get("item_name")
+    same_item = item is not None and row.get("item_name") == item
+    if name == "get_item_supply_chain":
+        if row.get("found") is not True or not same_item:
+            return False
+        inventory = row.get("inventory")
+        orders = row.get("purchase_orders")
+        return (isinstance(inventory, dict) and type(inventory.get("current_stock")) is int) or (
+            isinstance(orders, list) and any(isinstance(po, dict) and type(po.get("purchase_order_id")) is int
+                                             for po in orders))
+    if name in ("get_low_stock_items", "get_reorder_recommendations"):
+        return same_item and type(row.get("current_stock")) is int
+    if name == "get_delayed_purchase_orders":
+        po_id = row.get("purchase_order_id")
+        has_timing = bool(row.get("expected_delivery_date")) or type(row.get("days_late")) is int
+        return has_timing and type(po_id) is int and po_id in (risk.get("purchase_order_ids") or [])
+    if row.get("supplier_name") not in (risk.get("supplier_names") or []) + (risk.get("qualified_suppliers") or []):
+        return False
+    if name == "get_supplier_performance":
+        return type(row.get("total_purchase_orders")) is int
+    if name == "get_top_delayed_suppliers":
+        return type(row.get("delayed_po_count")) is int
+    if name == "get_procurement_spend_by_supplier":
+        return type(row.get("total_spend")) in (int, float)
+    return False
+
+
+def has_supporting_lookup(risk: dict, calls: list) -> bool:
+    return any(_supports_risk(call.get("name"), row, risk)
+               for call in calls if _usable(call)
+               for row in _result_rows(call.get("output")))
 
 
 def _texts(analysis: dict, proposals: list) -> list[tuple[str, str]]:
@@ -66,7 +134,7 @@ def _texts(analysis: dict, proposals: list) -> list[tuple[str, str]]:
 
 
 def check_analysis(risk: dict, analysis: dict, proposals: list, *, lookup_made: bool | None,
-                   facts: dict) -> dict:
+                   facts: dict, lookup_supported: bool | None = None) -> dict:
     """The evidence indicator and the statements an approver should check.
 
     lookup_made is None when the reasoner can't say (a stub); it then
@@ -94,10 +162,12 @@ def check_analysis(risk: dict, analysis: dict, proposals: list, *, lookup_made: 
         reasons.append(f"The data has {len(gaps)} gap(s) for this risk")
     if lookup_made is False:
         reasons.append("The analyst made no lookup beyond the risk summary")
+    elif lookup_supported is False:
+        reasons.append("No lookup returned supporting data for this risk")
 
     if conflicts:
         level = CONFLICTING
-    elif unsupported or gaps or lookup_made is False:
+    elif unsupported or gaps or lookup_made is False or lookup_supported is False:
         level = LIMITED
     else:
         level = CHECKED

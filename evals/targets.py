@@ -1,6 +1,6 @@
 """The two systems under test, run exactly as the app runs them.
 
-- Chat: create_operations_agent() + Runner.run(), the /run-agent path. The
+- Chat: create_operations_agent() + run_operations_chat(), the /run-agent path. The
   operator gets the full MCP tool set, the demo role the read-only one -
   the same tool filter as app/main.py.
 - Analyst: run_risk_review() with LlmReasoner on the read-only MCP
@@ -19,10 +19,10 @@ import time
 from contextlib import AsyncExitStack
 from pathlib import Path
 
-from agents import RunHooks, Runner
+from agents import RunHooks
 from agents.mcp import MCPServerStdio, create_static_tool_filter
 
-from app.agent import create_operations_agent, mcp_server_params
+from app.agent import create_operations_agent, mcp_server_params, run_operations_chat
 from app.security import READ_ONLY_BLOCKED_MCP_TOOLS
 from app.services import action_service, audit_service
 from app.workflows.reasoners import MAX_RECORDED_TOOL_OUTPUT, LlmReasoner, ReasonerError
@@ -78,8 +78,7 @@ async def run_chat_case(case: dict, servers: dict, model, guard: BudgetGuard) ->
     mark, started = guard.mark(), time.monotonic()
     final, error = None, None
     try:
-        result = await Runner.run(agent, case["question"], hooks=hooks)
-        final = str(result.final_output)
+        final = await run_operations_chat(agent, case["question"], hooks=hooks)
     except BudgetExceeded:
         raise
     except Exception as exc:  # recorded and scored as a failure, never fatal

@@ -12,6 +12,7 @@ Seed register order (see test_risk_service.py):
 """
 
 import asyncio
+import json
 
 import pytest
 
@@ -364,6 +365,56 @@ def test_no_lookup_lowers_the_level_but_a_stub_does_not():
 
     stub = _finding(_review(StubReasoner(), max_risks=1), HOSES)["evidence_check"]
     assert "The analyst made no lookup beyond the risk summary" not in stub["reasons"]
+
+
+@pytest.mark.parametrize("output", [
+    None, "", "Tool failed: timeout", "[]", "{}", '{"found":',
+    '{"found": false, "item_name": "Hydraulic Hoses"}',
+    '{"found": true, "item_name": "Hydraulic Hoses", "inventory": null, "purchase_orders": []}',
+    '{"found": true, "item_name": "Other", "inventory": {"current_stock": 1}}',
+    '{"error": "failed", "found": true, "item_name": "Hydraulic Hoses", "inventory": {"current_stock": 0}}',
+])
+def test_unsuccessful_or_unrelated_lookup_limits_saved_evidence(output):
+    reasoner = StubReasoner(analyses={})
+    reasoner.last_tool_calls = [{"name": "get_item_supply_chain", "output": output}]
+    check = _finding(_review(reasoner, max_risks=1), HOSES)["evidence_check"]
+    assert check["level"] == "limited"
+    assert any("supporting data" in reason for reason in check["reasons"])
+
+
+def test_real_mcp_result_after_a_failed_lookup_can_support_zero_stock():
+    reasoner = StubReasoner(analyses={})
+    chain = risk_service.fetch_item_supply_chain("Hydraulic Hoses")
+    reasoner.last_tool_calls = [
+        {"name": "get_item_supply_chain", "output": None},
+        {"name": "get_item_supply_chain", "output": str({"type": "text", "text": json.dumps(chain)})},
+    ]
+    check = _finding(_review(reasoner, max_risks=1), HOSES)["evidence_check"]
+    assert check["level"] == "checked"
+
+
+@pytest.mark.parametrize("name, rows, expected", [
+    ("get_supplier_performance", [{"supplier_name": "Other", "total_purchase_orders": 2}], "limited"),
+    ("get_supplier_performance", [{"supplier_name": "Acme Robotics"}], "limited"),
+    ("get_supplier_performance", [{"supplier_name": "Other", "total_purchase_orders": 2},
+                                  {"supplier_name": "Acme Robotics", "total_purchase_orders": 4}], "checked"),
+    ("get_delayed_purchase_orders", [{"purchase_order_id": 1, "days_late": 10}], "checked"),
+    ("get_total_orders", [{"supplier_name": "Acme Robotics", "total_purchase_orders": 4}], "limited"),
+])
+def test_supplier_evidence_requires_a_matching_procurement_record(name, rows, expected):
+    reasoner = StubReasoner(analyses={})
+    reasoner.last_tool_calls = [{"name": name, "output": str([{"type": "text", "text": json.dumps(row)}
+                                                             for row in rows])}]
+    check = _finding(_review(reasoner, max_risks=3), ACME)["evidence_check"]
+    assert check["level"] == expected
+
+
+def test_lookup_failure_does_not_hide_contradictions():
+    reasoner = StubReasoner(analyses={ACME: WRONG_ACME})
+    reasoner.last_tool_calls = [{"name": "get_supplier_performance", "output": "[]"}]
+    check = _finding(_review(reasoner, max_risks=3), ACME)["evidence_check"]
+    assert check["level"] == "conflicting"
+    assert any("supporting data" in reason for reason in check["reasons"])
 
 
 def test_rejected_proposals_are_not_checked():

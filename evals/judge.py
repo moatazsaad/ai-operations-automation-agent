@@ -38,6 +38,7 @@ from agents import Agent, ModelSettings, Runner
 
 from evals.budget import RUN_LIMIT_USD, BudgetExceeded, BudgetedModel, BudgetGuard
 from evals.records import load_run
+from evals.scorers.suites import escalation_draft
 
 litellm.suppress_debug_info = True
 
@@ -137,12 +138,12 @@ def jobs(transcripts: list[dict]) -> list[dict]:
                     + "\n\nTOOL RESULTS:\n" + _tool_results(t)
                     + "\n\nANALYSIS:\n" + json.dumps({"root_cause": t["analysis"]["root_cause"],
                                                       "evidence": t["analysis"]["evidence"]}, indent=2)})
-        for p in t.get("proposals_raw") or []:
-            params = p.get("params") if isinstance(p, dict) and isinstance(p.get("params"), dict) else {}
-            if p.get("action_type") == "escalate_supplier_delay" and params.get("body"):
-                out.append({"key": f"{key}:tone", "case_id": t["case_id"], "repeat": t["repeat"], "task": "tone",
-                            "input": f"Subject: {params.get('subject', '')}\n\n{params['body']}"})
-                break
+        params, source = escalation_draft(t)
+        if params:
+            # Keep historical judgments, but never reuse raw tone for a stored draft.
+            suffix = "stored_tone" if source == "code" else "tone"
+            out.append({"key": f"{key}:{suffix}", "case_id": t["case_id"], "repeat": t["repeat"], "task": "tone",
+                        "input": f"Subject: {params.get('subject', '')}\n\n{params['body']}"})
     return out
 
 

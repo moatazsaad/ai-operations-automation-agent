@@ -133,6 +133,13 @@ Rules:
   the facts.
 - For raise_reorder_requisition, use recommended_order_quantity as the quantity.
   If it is null, do not propose a requisition.
+- Cite each po_references entry verbatim in evidence. Mention the relevant
+  PO in action rationales involving that order. An ID alone gives no due status.
+- Use stock_vs_reorder_point and stock_vs_safety_stock separately in all
+  explanations, rationales and justifications. Equality means stock is at
+  the threshold. Omit comparisons when the relationship is unknown.
+- Ground replenishment in recorded stock and thresholds. Avoid assumptions
+  about demand, contracts, production schedules or lead times.
 - A null fact is missing from the source data. data_quality_issues says
   which values are missing. Never estimate or assume a missing value; say
   in the evidence that it is missing, and lower your confidence.
@@ -155,6 +162,15 @@ Reply with ONLY one JSON object, no prose and no code fences:
 
 def build_prompt(risk: dict) -> str:
     facts = {key: risk.get(key) for key in _FACT_FIELDS}
+    facts["po_references"] = [f"PO #{po}" for po in risk.get("purchase_order_ids") or []]
+    stock = facts["current_stock"]
+    if stock is not None:
+        for field in ("reorder_point", "safety_stock"):
+            threshold = facts[field]
+            relation = None
+            if threshold is not None:
+                relation = "below" if stock < threshold else "above" if stock > threshold else "equal to"
+            facts[f"stock_vs_{field}"] = relation
     allowed = {
         name: {"description": spec.description, "params_schema": spec.params_model.model_json_schema()}
         for name, spec in ACTION_CATALOG.items()

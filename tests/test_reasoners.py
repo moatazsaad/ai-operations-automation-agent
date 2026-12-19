@@ -280,3 +280,20 @@ def test_retries_are_bounded(fast_backoff, belts):
     with pytest.raises(ReasonerError, match=r"Model call failed \(_RateLimited\)"):
         asyncio.run(reasoner.analyze(belts))
     assert model.calls == 3  # the first attempt plus MODEL_RETRY.max_retries
+
+
+@pytest.mark.parametrize("stock,safety,relation", [
+    (12, 5, "above"), (5, 5, "equal to"), (2, 3, "below"), (0, 0, "equal to"), (2, None, None),
+])
+def test_prompt_separates_thresholds_and_cites_orders(belts, stock, safety, relation):
+    risk = dict(belts, current_stock=stock, reorder_point=15, safety_stock=safety, purchase_order_ids=[7, 9])
+    facts = json.JSONDecoder().raw_decode(build_prompt(risk).split("\n", 1)[1])[0]
+    assert facts["stock_vs_reorder_point"] == "below"
+    assert facts["stock_vs_safety_stock"] == relation
+    assert facts["po_references"] == ["PO #7", "PO #9"]
+
+
+def test_supplier_prompt_has_no_inventory_comparisons():
+    prompt = build_prompt({"risk_type": "supplier_unreliable", "purchase_order_ids": [9]})
+    assert "PO #9" in prompt
+    assert "stock_vs_" not in prompt

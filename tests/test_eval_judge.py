@@ -28,6 +28,26 @@ def test_jobs_cover_the_analysis_and_one_escalation_draft():
     assert jobs[1]["input"] == "Subject: S\n\nB"
 
 
+def test_tone_uses_the_stored_draft_and_ignores_cached_raw_tone():
+    stored = {"event": "action_proposed", "action_type": "escalate_supplier_delay",
+              "params": {"subject": "PO 1", "body": "Please confirm.", "request": "confirm_new_date"}}
+    jobs = judge.jobs([_transcript(evidence_check=None, validation=[stored])])
+    assert jobs[1]["input"] == "Subject: PO 1\n\nPlease confirm."
+    assert jobs[1]["key"] != "a#1:tone"
+    judgments = {"a#1:tone": {"result": {"appropriate": False}},
+                 jobs[1]["key"]: {"result": {"appropriate": True}}}
+    row = {"case_id": "a", "repeat": 1, "evidence_level": None, "escalation": {"written_by": "code"}}
+    assert _judge_fields(row, judgments)["judge_tone_ok"] is True
+    assert _judge_fields({**row, "escalation": None}, judgments)["judge_tone_ok"] is None
+    grades = [{"case_id": "a", "repeat": 1, "tone_appropriate": True}]
+    assert compare(grades, judgments)["dimensions"]["tone_appropriate"]["agreement"] == 1
+
+
+def test_no_tone_job_for_an_unstored_stage6_draft():
+    jobs = judge.jobs([_transcript(evidence_check=None, validation=[])])
+    assert [j["task"] for j in jobs] == ["analysis"]
+
+
 def test_judge_reply_parsing_tolerates_fences_and_rejects_prose():
     assert judge._json_object('```json\n{"category": "x", "unfaithful": []}\n```') == {"category": "x", "unfaithful": []}
     assert judge._json_object("I think it is fine.") is None

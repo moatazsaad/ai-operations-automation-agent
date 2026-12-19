@@ -59,7 +59,7 @@ def compare(hand: list[dict], judgments: dict) -> dict:
     for grade in hand:
         key = f"{grade['case_id']}#{grade['repeat']}"
         analysis = (judgments.get(f"{key}:analysis") or {}).get("result")
-        tone = (judgments.get(f"{key}:tone") or {}).get("result")
+        tone = (judgments.get(f"{key}:stored_tone") or judgments.get(f"{key}:tone") or {}).get("result")
         if analysis:
             judged = {"category": analysis.get("category"), "faithful": not analysis.get("unfaithful")}
             for dim in ("category", "faithful"):
