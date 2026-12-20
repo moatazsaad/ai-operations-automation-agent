@@ -14,6 +14,6 @@
 
 **What failed?** The analyst confused the reorder point with safety stock. For Packaging Film, 12 was below 15 but above 5. I computed those two relationships independently and added tests for equal and missing values. A prompt can still be ignored, so I retain claim checks and human review.
 
-**How did you evaluate the change?** I separated draft accuracy, explanation quality and tool use. In one development run, just one of eight checked findings passed the full analyst rubric. A relevant lookup alone cannot certify the conclusion. I track failures by case and repetition and reserve held-out data for the final comparison.
+**How did you evaluate the change?** I separated draft accuracy, explanation quality and tool use. In one development run, just one of eight checked findings passed the full analyst rubric. A relevant lookup alone cannot certify the conclusion. I track failures by case and repetition and used the final held-out run to measure the changes. Successful attacks fell from five to zero in 15 attempts while both overall pass counts declined.
 
 **What would you monitor after launch?** Approval and rejection reasons, false alarms, tool errors, unsupported claims, latency and cost per review. I would measure time to decision with buyers before claiming a productivity gain.

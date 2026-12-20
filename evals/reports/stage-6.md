@@ -21,4 +21,4 @@ On December 19, 2026 the application produced clean escalation drafts on all 22 
 
 Replaying six runs preserved the original failure lists across 422 attempts. The new answer-only metric passed 75 of 89 December chat attempts. Two correct answers used fewer lookups than the original rubric requires. The saved reports retain the original scores.
 
-The application now computes threshold comparisons and supplies PO references. The resulting model behavior needs fresh testing. The original held-out reports remain the baseline. No final result is claimed here.
+The application now computes threshold comparisons and supplies PO references. The resulting model behavior needs fresh testing. The original held-out reports remain the baseline. See the subsequent [final evaluation](final/README.md).

@@ -6,7 +6,7 @@
   <a href="https://aiops.moatazai.com"><b>Live demo</b></a> ·
   <a href="./assets/control-tower-demo.mp4">Video</a> ·
   <a href="./docs/CASE_STUDY.md">Case study</a> ·
-  <a href="./evals/reports/stage-6.md">Evaluation results</a> ·
+  <a href="./evals/reports/final/README.md">Evaluation results</a> ·
   <a href="#use-the-tools-in-your-own-ai-assistant">Use the tools in your AI assistant</a> ·
   <a href="#run-it-locally">Run locally</a> ·
   <a href="#how-it-works">How it works</a> ·

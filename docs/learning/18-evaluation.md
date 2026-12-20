@@ -1,7 +1,7 @@
 # Chapter 18 — Evaluating the AI (Phase 3)
 
 The baseline and model comparison below document the original experiment.
-See [the December development results](../../evals/reports/stage-6.md)
+See [the December development results](../../evals/reports/final/README.md)
 for the latest measured outcomes and §13 for implementation changes.
 
 ---
@@ -944,8 +944,7 @@ claim checks to earn `answer_facts_ok`. Missing tool calls still affect the
 original pass metric. This preserves comparisons with older reports.
 
 The [development review](../../evals/reports/stage-6.md) covers the incomplete
-chat run and limits of the evidence. A final held-out comparison requires a
-separate run and consumes the remaining use for each suite.
+chat run and limits of the evidence. The final comparison used the remaining run for each suite. Both uses are now consumed.
 
 ## 14. Running it
 

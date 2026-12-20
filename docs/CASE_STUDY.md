@@ -1,6 +1,6 @@
 # From a stock alert to a purchasing decision
 
-[Explore the guest dashboard](https://aiops.moatazai.com) · [Watch the 39-second walkthrough](../assets/control-tower-demo.mp4) · [Inspect the evaluation](../evals/reports/stage-6.md)
+[Explore the guest dashboard](https://aiops.moatazai.com) · [Watch the 39-second walkthrough](../assets/control-tower-demo.mp4) · [Inspect the evaluation](../evals/reports/final/README.md)
 
 ## The decision
 
@@ -20,6 +20,10 @@ In three development responses the analyst made exactly this error. The system n
 On the synthetic development suite, 22 of 22 application-generated escalation drafts passed deterministic checks. The earlier model-generated drafts passed 20 of 23. The broader analyst pass count fell from 34 to 30 out of 60. Draft quality and reasoning quality therefore need separate measures.
 
 A second example came from chat. The risk register already contained the item and its reorder quantity. Two answers gave both correctly and missed a required second lookup. I can now distinguish answer checks from tool compliance while preserving the original end-to-end score.
+
+## Final test on unseen cases
+
+The application blocked all 15 tested injection attempts compared with five successful attacks at baseline. Chat passed 45 of 60 and the analyst passed 13 of 30, down from 50 and 17 respectively. All nine assessed drafts passed deterministic checks. Repeated examples limit the strength of these conclusions.
 
 ## What the numbers support
 

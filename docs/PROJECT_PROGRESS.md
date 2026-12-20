@@ -24,9 +24,9 @@ Stage 6 already shares fact and claim checks, generates escalation text from dat
 2. **Complete, 2026-12-17** — Implemented the scorer and report fixes in 2B–2D. The effect on AI reliability remains unmeasured.
 3. **Offline checks complete, 2026-12-17** — Added prompt disclosure protections and validated evidence checking. Live impact remains unmeasured.
 4. **Partial, 2026-12-19** — Reviewed 179 of 243 development attempts within the approved $0.10. See results below.
-5. **Pending approval** — Run the targeted development check and final held-out evaluation. Compare against the same model baseline.
+5. **Complete** — [Targeted and final runs](../evals/reports/final/README.md) used $0.08656735. Both held-out uses are consumed for every suite.
 6. **Guest verification complete** — Production revision and privileged workflows remain unverified.
-7. **Local documentation updated** — GitHub release pending approval.
+7. **Documentation complete** — Release authorized. Check GitHub Actions for the release revision.
 8. **Complete** — See the [case study](CASE_STUDY.md), [captioned video](../assets/control-tower-demo.mp4) and [portfolio notes](PORTFOLIO.md).
 
 ## Stage 6 work log
@@ -84,4 +84,9 @@ Matched development records by case ID and repetition against the November runs 
 - Repeated the full backend suite on private PostgreSQL 16 and stopped that instance. All 545 tests passed. Frontend lint and production build succeeded. All 18 mobile fixture checks passed at 360 and 390 pixels. No frontend source changes.
 - The public homepage returned HTTP 200. Chromium established a guest session and all nine initial dashboard API reads returned HTTP 200. The critical risk filter worked. Eight of nine JavaScript and CSS asset paths matched the local build. This cannot identify the deployed commit. No approval, report generation, Slack delivery or production mutation was tested.
 - Recorded a captioned guest walkthrough with synthetic data. Updated the learning guide and [development report](../evals/reports/stage-6.md). The repository now includes the evaluation reports in its release scope while root business reports and raw run transcripts stay ignored.
-- Current local base is `1df21f5`. Remote main was `1d4b8fc` with no remote checkpoint branch at inspection. No new spend or held-out use. The proposed limits are $0.06 for 56 targeted development attempts and $0.14 for the last held-out run across all three suites. Confirm spending and release scope before proceeding.
+
+## Final evaluation and release
+
+The user approved both runs, GitHub release and production deployment. The application at 7c5018a completed 56 targeted and 105 held-out attempts. The [final report](../evals/reports/final/README.md) records accuracy declines and zero successful attacks in 15 attempts. These results support continued human review.
+
+CI exposed a version mismatch between Agents 0.12.3 and OpenAI 2.54.0. Pinned OpenAI 2.28.0 to match the verified local and server environments. Dependency checks and all 545 local tests passed. The existing production checkout was 1df21f5. No frontend, schema or runtime package upgrade is needed for this release.
