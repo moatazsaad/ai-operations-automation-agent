@@ -457,3 +457,30 @@ def test_checker_failure_costs_only_the_indicator(monkeypatch):
 
     assert run["reasoning_status"] == "complete"
     assert all(f["evidence_check"] is None for f in run["findings"])
+
+
+def test_review_includes_source_facts_even_when_analyst_omits_them():
+    empty = {"root_cause": "Review this risk.", "evidence": [], "confidence": "low"}
+    run = _review(StubReasoner(analyses={ACME: empty, BRACKETS: empty}), max_risks=4)
+    acme = " ".join(_finding(run, ACME)["analysis"]["evidence"])
+    assert "Acme Robotics" in acme and "20.1% of spend" in acme
+    assert "PO #1" in acme and "PO #2" in acme and "10 days late" in acme
+    brackets = " ".join(_finding(run, BRACKETS)["analysis"]["evidence"])
+    assert "Summit Materials" in brackets and "Acme Robotics" in brackets
+    assert run["llm_calls"] == 4
+    assert empty["evidence"] == []
+
+
+@pytest.mark.parametrize("stock, safety, expected", [
+    (4, 4, "equal to safety stock"), (8, 4, "above safety stock"),
+    (2, 4, "below safety stock"), (2, None, "safety stock is missing"),
+])
+def test_source_facts_distinguish_inventory_thresholds(stock, safety, expected):
+    from app.services.evidence_service import snapshot_evidence
+
+    risk = dict(risk_type="inventory_inbound_on_schedule", item_name="Bolts", current_stock=stock,
+                reorder_point=12, safety_stock=safety, purchase_order_ids=[6], urgency_days=0)
+    text = " ".join(snapshot_evidence(risk))
+    assert "below reorder point" in text and expected in text
+    assert "PO #6" in text and "not yet due" in text
+    assert "days late" not in text

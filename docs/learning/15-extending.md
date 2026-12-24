@@ -170,14 +170,10 @@ in the agent prompt is the direction the codebase should be moving.
 
 ### Step 6 — decide the role scope
 
-Read-only, so it should be available to **both** roles. No change to
-`READ_ONLY_BLOCKED_MCP_TOOLS` — and the drift test still passes because that
-test only asserts the write-tool set matches.
-
-> If you were adding a **write** tool, you must add it to
-> `READ_ONLY_BLOCKED_MCP_TOOLS` *and* update `write_tool_names` in
-> `tests/test_security_primitives.py`. The drift test will fail until you do —
-> that's the point.
+For a reviewed read tool, add the name to `READ_ONLY_TOOLS` in
+`app/read_only_mcp.py` and the expected inventory in `tests/test_mcp_tools.py`.
+For a write tool, keep it outside the allowlist and update the write inventory
+and drift tests.
 
 ### Step 7 — frontend
 
@@ -217,7 +213,7 @@ cd frontend && npm run lint && npm run build
 - [ ] Role scope decided (and blocklist/test updated if it writes)
 - [ ] `types.ts`, `api.ts`, hook, component
 - [ ] `pytest` green, `npm run build` green
-- [ ] **This guide and the README updated** (see project rules)
+- [ ] **This guide and the README updated** (see [CONTRIBUTING.md](../../CONTRIBUTING.md))
 
 ---
 
@@ -557,12 +553,12 @@ a freshness check is usually the pragmatic answer.
 | `async def` on a DB route | Event loop stalls under load | Plain `def` for blocking I/O |
 | Pydantic model ≠ service dict | 500 on that endpoint | Mirror field-for-field |
 | Forgot `PROTECTED_READ_PATHS` | Endpoint untested for auth | One line, three tests |
-| Write tool not in blocklist | **Demo role can write** | The drift test fails — don't skip it |
+| Write tool not in blocklist | Inventory test fails | The drift test fails — don't skip it |
 | New role missing from token allowlist | Login works, then every request 401s | Update `principal_from_token` |
 | `types.ts` not updated | Silent `undefined` in the UI | Walkthrough D |
 | MCP tool with no docstring | Model can't route to it | Always write one |
 | `print()` in a tool | MCP protocol corruption | Log to stderr |
-| Docs not updated | Guide drifts from reality | project rules requires it |
+| Docs not updated | Guide drifts from reality | [CONTRIBUTING.md](../../CONTRIBUTING.md) requires it |
 
 ---
 
@@ -605,8 +601,8 @@ response model mirroring the dict field-for-field, remembering `request:
 Request` for the rate limiter and plain `def` because psycopg2 blocks. Then one
 line adding the path to `PROTECTED_READ_PATHS`, which gives me three auth
 tests for free. Then the MCP tool with a real docstring, since the docstring is
-how the model routes to it. Then decide the role scope — a read tool needs no
-blocklist change. Finally the frontend: type, API client method, hook, and
+how the model routes to it. Then decide the role scope — a new read tool needs explicit
+allowlist approval. Finally the frontend: type, API client method, hook, and
 component. The ordering matters because each layer only depends on the one
 before it.
 

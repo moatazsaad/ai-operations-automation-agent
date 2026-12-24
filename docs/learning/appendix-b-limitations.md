@@ -1,6 +1,6 @@
 # Appendix B — Known Limitations & Roadmap
 
-> The disclosure guard is heuristic. Evidence checks can miss omissions, and attack scoring can flag quoted input. The December chat run ended early. Retain human review and interpret the results within their sample. See the [December evaluation](../../evals/reports/stage-6.md).
+> The initial December development chat run ended early. The [final evaluation](../../evals/reports/final/README.md) completed all suites. Subsequent local changes have offline checks only.
 
 Every item here was found by reading this codebase. They are listed so they
 can be discussed knowingly rather than discovered by someone else.
@@ -15,7 +15,7 @@ cleanliness, consistency, or polish.
 
 | # | Limitation | Severity | Where | Fix |
 |---|---|---|---|---|
-| 1.1 | ~~**No scored evaluation yet.**~~ **Partly fixed (Phase 3).** The GPT-OSS-20B baseline is measured on 116 cases × 3 repeats, dev and held-out (ch 18 §8). Tool selection is 95–100% right; chat answers are 83–86% fully correct, analyst cases 57%. **Still open:** it is a manual, billed run, not scheduled; at runtime, a wrong answer is still not detected (stage 6's live warnings aren't wired in). | Medium | `evals/` | Wire in stage 6; re-run the suites on every prompt or model change |
+| 1.1 | **Partial.** Live reviews check model claims and add labeled facts from the original snapshot. Chat rejects blank output. Free-text answers can still contain errors. | Medium | `app/workflows/risk_review.py`, `app/agent.py` | Test accuracy on fresh cases. |
 | 1.2 | **No observability.** Nothing records which tool was called, duration, or token spend. | **High** | `main.py` `/run-agent` | One structured log line per run. Ch 9 ex. 2 |
 | 1.3 | **No temperature or `max_tokens` on the chat agent.** (The Phase 2 risk analyst sets `temperature=0`; both agents now retry transient errors — 1.4.) Tool selection should be near-deterministic. | Medium | `agent.py` | Set `temperature=0` |
 | 1.4 | ~~**No retry/backoff** on the LLM call.~~ **Fixed (live validation).** Both agents use `MODEL_RETRY` in `app/agent.py`: two retries with backoff on 429, 5xx and network errors; `tests/test_reasoners.py` drives the real `Runner` with a fake model that returns 429. Was: one provider 429 failed four of five risks in a live review instantly. A *sustained* provider limit still fails the call after three attempts. | ~~Medium~~ Fixed | `agent.py` | — |
@@ -24,12 +24,12 @@ cleanliness, consistency, or polish.
 | 1.7 | **No streaming.** User waits seconds with a spinner. | Low | `main.py`, frontend | `Runner.run_streamed` |
 | 1.8 | **Tool results unsanitised** before re-entering the model (second-order injection). Impact bounded by the tool list. | Low | MCP layer | Note as accepted risk |
 | 1.9 | **Data egress.** Prompts and tool results go to a third-party provider. Fine for synthetic data; a governance question for real data. | Medium (if real data) | `agent.py` | Self-hosted model, or contractual terms |
-| 1.10 | **Model-written draft text can be wrong.** Validated live (ch 17 §4.8): entities, quantities and suppliers are always right because code checks them, but the free text isn't checked — wrong counts (*"the only PO we have with Nimbus"*; it has 2), garbled figures, and invented deadlines (*"within the next 48 hours"*) appeared in escalation drafts. They're drafts a person reads before sending, so the cost is an operator approving without reading. (Notifications no longer carry model text — that was the worst case and is fixed.) | Medium | `app/workflows/reasoners.py`, escalation bodies | A scored eval (6.10); a check that every number in a draft appears in the risk facts |
+| 1.10 | **Draft generation fixed.** Code builds escalation drafts from purchase orders. Reviewers still need to assess the proposed request. | Residual | `action_service.py` | Retain approval. |
 | 1.11 | ~~**Model id is hard-coded**, and the `:fireworks-ai` route is rejected.~~ **Fixed (live validation).** `LLM_MODEL`, read at call time by `app/agent.py::build_model`; the default is the router's own provider choice. | ~~Medium~~ Fixed | `app/agent.py` | — |
 | 1.12 | **Risk analyses run sequentially.** Measured live: 34–45 s for five risks on `gpt-oss-20b`; `gpt-oss-120b` took ~22 s per risk and ran out of budget after three. Five risks × a few model turns each, inside one HTTP request with a 90 s budget; risks beyond the budget are `skipped`. | Low | `app/workflows/risk_review.py` | Bounded `asyncio.gather`, or move reviews to a background job |
 | 1.13 | **Token use and cost aren't recorded per review.** The run stores `llm_calls` (model turns, not HTTP attempts) only; tokens and the router-billed cost were measured with `scripts/live_risk_review.py`, not by the app. | Low | `review_run_service.py`, `reasoners.py` | Add input/output tokens to the `run_completed` audit detail |
 | 1.14 | **The provider is chosen per request.** With no `:provider` pin, price, latency and *who processes the data* can change between calls; live, the router relayed through a third party (`x-inference-provider: openrouter`). A pin avoids that but failed twice in one day (dropped model, upstream rate limit). | Medium (if real data) | `app/agent.py` `DEFAULT_LLM_MODEL` | Pin a provider whose terms you've checked, and keep the retry |
-| 1.15 | **Model confidence is uninformative.** Every analysis read in the live validation was `high`. The UI still shows it. | Low | `reasoners.py`, risk UI | Drop it, or derive confidence from evidence (e.g. tool use) in code |
+| 1.15 | **Display fixed.** Reviewers see evidence checks. A relevant lookup cannot guarantee completeness. | Residual | `evidence_service.py` | Review flagged claims. |
 | 1.16 | **The chat agent ignores "no markdown tables".** Live, 2 of 4 answers were tables despite the instruction. Cosmetic, but it shows prompt rules aren't guarantees. | Low | `agent.py` | Render markdown in the chat UI, or drop the rule |
 
 ---
@@ -41,8 +41,8 @@ cleanliness, consistency, or polish.
 | 2.1 | **No token revocation.** Logout clears the cookie; a copied JWT stays valid up to 8h. | Medium | `security.py` | `jti` denylist, or opaque server-side sessions |
 | 2.2 | **In-memory rate limits.** Reset on restart; per-process, so N workers = N× budget. | Medium | `security.py` | Redis storage backend |
 | 2.3 | **No global LLM spend cap.** The 300/day agent limit is per IP, so N addresses each get 300. | Medium | `security.py` | Global counter |
-| 2.4 | **Blocklist, not allowlist,** for the read-only MCP scope — fails *open* for a newly added tool. | Medium | `security.py` | `allowed_tool_names` with the 13 read tools. Ch 8 ex. 5 |
-| 2.5 | **`url_verification` handled before signature check** — one unauthenticated echo path; `payload["challenge"]` can `KeyError` → 500. | Medium | `main.py` | Verify signature first, then branch |
+| 2.4 | **Fixed locally.** MCP read access uses an allowlist for discovery and invocation. | Fixed | `app/read_only_mcp.py` | Keep the inventory test current. |
+| 2.5 | **Fixed locally.** Signature verification precedes Slack setup challenge handling. Malformed challenges return 400. | Fixed | `app/main.py` | Retain signed and unsigned setup tests. |
 | 2.6 | ~~**Slack agent gets the full tool set.**~~ **Fixed (Phase 2, stage 1).** The Slack agent now uses the read-only MCP connection; `tests/test_slack_events.py` asserts the connection object. Was: `get_agent()` with no argument → write tools available, bypassing the approval gate. | ~~High~~ Fixed | `main.py` | Pass the read-only connection. Ch 10 ex. 6 |
 | 2.7 | **No Slack identity → app role mapping.** Workspace membership is the implicit credential. | Medium | `main.py` | Map Slack user ids to roles |
 | 2.8 | **No audit log for Slack report approvals.** Phase 2 added an append-only `agent_audit_events` table for the risk review workflow, but the Slack keyword report flow still records nothing about who generated or approved which report | Medium | Write Slack report requests/approvals to `agent_audit_events` too |
@@ -126,7 +126,7 @@ cleanliness, consistency, or polish.
 | # | Gap | Severity | Fix |
 |---|---|---|---|
 | 6.1 | **Agent behaviour untested** (tool selection, faithfulness, role scoping) | **High** | Eval harness — ch 15 §5 |
-| 6.2 | **Slack handler partly tested.** `tests/test_slack_events.py` (8 tests) covers dedupe, the approval gate, the requester check, single-use approval, keyword vs agent routing. Still untested: `url_verification`, the `bot_message` filter, the error branch | Low (was High) | `monkeypatch` the Slack client — ch 10 ex. 4 |
+| 6.2 | **Slack handler partly tested.** `tests/test_slack_events.py` (8 tests) covers dedupe, the approval gate, the requester check, single-use approval, keyword vs agent routing. Still untested: the `bot_message` filter, the error branch | Low (was High) | `monkeypatch` the Slack client — ch 10 ex. 4 |
 | 6.3 | **Report generation untested** — no test that files are produced or valid | Medium | Ch 4 ex. 2 |
 | 6.4 | **No frontend tests** — lint + build only | Medium | Vitest on `derive-dashboard-text.ts` first |
 | 6.5 | ~~**MCP tool filter tested as config, not behaviour.**~~ **Fixed (live validation).** `test_read_only_subprocess_hides_write_tools_and_reads_the_test_database` starts the real subprocess through the filtered connection and asserts `tools/list` is exactly the 13 read tools. | ~~Medium~~ Fixed | — |
@@ -217,6 +217,7 @@ When code and this guide disagree, **the guide is the bug**. Record fixes here.
 | Date | What drifted | Chapter(s) | Fixed |
 |---|---|---|---|
 | 2026-11-28 | Initial guide written against commit `fc3db37` + the Phase 1 security/testing work | all | — |
+| 2026-12-20 | The index still used old table, route and test counts, described the evaluation as ongoing and overstated approval guarantees. | README, [study guide](../STUDY_GUIDE.md) | yes |
 | 2026-11-28 | Item 2.4 said "the 10 read tools"; the read-only MCP scope exposes **11** (14 tools − 3 write) | appendix B | yes |
 | 2026-11-29 | `docs/learning/README.md` linked a nonexistent anchor `#documentation-drift-log` | README | yes |
 | 2026-11-29 | Ch 10/16 described the Slack agent bypass as current; fixed in Phase 2 stage 1 | 5, 7, 9, 10, 13, 16 | yes |
@@ -232,6 +233,7 @@ When code and this guide disagree, **the guide is the bug**. Record fixes here.
 | 2026-12-09 | Merge with GitHub `main`: `ci.yml` became `tests.yml`, `test_db.py` became `check_connection.py`, and the root README became a short case study, with the detailed reference moved to `docs/REFERENCE.md` | 2, 8, 12, 13, 14, 15, B, README | yes |
 | 2026-12-09 | Frontend redesign: ch 12 listed the old dashboard components (`kpi-cards`, `ai-insights`, `recommended-actions`, `ask-agent-panel`, `section`) and the "AI Insights" label | 12, B, README | yes |
 | 2026-11-29 | Live validation: the guide said the analyst was unverified and quoted the dead `:fireworks-ai` route; the dedupe index, notification params, MCP launch and retry all changed | 0, 2, 7, 8, 9, 10, 13, 14, 16, 17, A, B, README | yes |
+| 2026-12-19 | Moved repository guidance to the contribution guide and linked the historical status report from the project log | Reference and learning guide | yes |
 
 Add a row whenever a code change invalidates something documented — see
-project rules for the requirement.
+[CONTRIBUTING.md](../../CONTRIBUTING.md) for the requirement.

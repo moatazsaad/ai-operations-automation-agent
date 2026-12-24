@@ -45,7 +45,7 @@ from pydantic import ValidationError
 from app.services import review_run_service, slack_service
 from app.services.action_service import ProposedAction, propose_action
 from app.services.audit_service import record_event
-from app.services.evidence_service import check_analysis, has_supporting_lookup
+from app.services.evidence_service import check_analysis, has_supporting_lookup, snapshot_evidence
 from app.services.fact_base_service import build_fact_base
 from app.services.risk_service import detect_risks, load_snapshot, prioritize
 from app.workflows.reasoners import Reasoner, ReasonerError
@@ -85,6 +85,7 @@ async def run_risk_review(
 
     try:
         snapshot = await asyncio.to_thread(load_snapshot)
+        # Build the whole ranked list before asking the model a single question.
         register = prioritize(detect_risks(snapshot))
     except Exception:
         logger.exception("Risk review %s failed while loading data", run_id)
@@ -104,17 +105,20 @@ async def run_risk_review(
         logger.exception("Risk review %s: fact base unavailable; findings get no evidence check", run_id)
         facts = None
 
+    # Keep a place for every risk, including those the model will never see.
     findings = [
         {"rank": rank, "risk": risk, "analysis_status": "not_selected", "analysis": None,
          "analysis_error": None, "proposed_action_ids": [], "evidence_check": None}
         for rank, risk in enumerate(register, start=1)
     ]
+    # Spend the analysis budget on the highest priorities first.
     selected = findings[:max_risks]
     deadline = time.monotonic() + timeout_seconds
     proposed_ids: list[int] = []
 
     for finding in selected:
         risk = finding["risk"]
+        # Each analysis gets only the time left from the shared budget.
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             finding["analysis_status"] = "skipped"
@@ -177,6 +181,11 @@ async def run_risk_review(
 
         finding["evidence_check"] = _evidence_check(run_id, risk, finding["analysis"], stored, reasoner, facts)
 
+        # Add source records after checking the model. They must never count
+        # toward the model's verified figures or overwrite the raw eval output.
+        finding["analysis"]["evidence"] = snapshot_evidence(risk) + analysis.evidence
+
+    # Count successful analyses separately from the number of risks we found.
     analyzed = sum(1 for f in selected if f["analysis_status"] == "analyzed")
     if not selected or analyzed == len(selected):
         reasoning_status = "complete"

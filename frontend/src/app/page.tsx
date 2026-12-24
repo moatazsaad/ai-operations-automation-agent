@@ -1,32 +1,26 @@
-// The single dashboard page. The agent leads; the sections below give the
-// numbers it answers from. Metrics are fetched once here and passed down,
-// and every derived figure is computed from them on the client.
+// The dashboard: one page, five views (Today, Risks, Analytics, Data,
+// Reports) switched by the URL hash, with the agent available from any of
+// them. Metrics are fetched once here and passed down, and every derived
+// figure is computed from them on the client.
 "use client";
 
-import { useEffect } from "react";
-import { RefreshCw } from "lucide-react";
+import { motion } from "motion/react";
+import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Notice, Skeleton } from "@/components/ui/kit";
 import { useDashboardMetrics } from "@/hooks/use-metrics";
-import { buildInsights, buildActions } from "@/lib/derive-dashboard-text";
+import { ViewProvider, useView, type ViewId } from "@/hooks/use-view";
 import { AuthGate } from "@/components/auth/auth-gate";
 import { AgentProvider } from "@/components/agent/agent-context";
-import { Hero } from "@/components/agent/hero";
-import { TopBar } from "@/components/shell/top-bar";
-import { SectionShell } from "@/components/shell/section-shell";
-import { KpiPanel } from "@/components/dashboard/kpi-panel";
-import { Briefing } from "@/components/dashboard/briefing";
+import { AppShell } from "@/components/shell/app-shell";
+import { ViewHeader } from "@/components/shell/view-header";
+import { TodayView } from "@/components/views/today-view";
+import { RiskReviewSection } from "@/components/risk/risk-review-section";
 import { ProcurementAnalytics } from "@/components/dashboard/procurement-analytics";
 import { DetailedDataTabs } from "@/components/dashboard/detailed-data-tabs";
 import { GenerateReportButton } from "@/components/dashboard/generate-report-button";
-import { DataQualityNotice } from "@/components/dashboard/data-quality-notice";
-import { RiskReviewSection } from "@/components/risk/risk-review-section";
-import { DATA_MODE, DATA_MODE_LABEL } from "@/lib/data-mode";
-import {
-  KpiSkeletons,
-  BriefingSkeletons,
-  ChartSkeletons,
-  TableSkeleton,
-} from "@/components/dashboard/skeletons";
+import { CommandMenu } from "@/components/shell/command-menu";
+import type { DashboardMetrics } from "@/components/views/types";
 
 // The dashboard only renders for an authenticated session; AuthGate shows
 // the login screen otherwise. The server enforces this independently - the
@@ -35,7 +29,9 @@ export default function DashboardPage() {
   return (
     <AuthGate>
       <AgentProvider>
-        <Dashboard />
+        <ViewProvider>
+          <Dashboard />
+        </ViewProvider>
       </AgentProvider>
     </AuthGate>
   );
@@ -43,91 +39,53 @@ export default function DashboardPage() {
 
 function Dashboard() {
   const metrics = useDashboardMetrics();
-
-  // A link like /#analytics arrives before the sections exist (they render
-  // after the session check), so the browser's own jump finds nothing.
-  // Once the data has laid the page out, go to the requested section.
-  const ready = !metrics.isLoading;
-
-  // Arriving from the sign-in screen keeps its scroll position (on a phone
-  // the button sits below the fold); start the dashboard at the top.
-  useEffect(() => {
-    if (!window.location.hash) window.scrollTo(0, 0);
-  }, []);
-
-  useEffect(() => {
-    if (!ready || !window.location.hash) return;
-    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" });
-  }, [ready]);
+  const { view } = useView();
 
   return (
-    <>
-      <a
-        href="#overview"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background"
-      >
-        Skip to the overview
-      </a>
-      <TopBar />
-
-      <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 sm:px-6">
-        <Hero
-          supplierPerformance={metrics.supplierPerformance}
-          delayedPurchaseOrders={metrics.delayedPurchaseOrders}
-          metricsLoading={metrics.isLoading}
-        />
-
-        {metrics.isError && (
-          <div
-            role="alert"
-            className="my-6 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm"
-          >
-            <span className="min-w-0 flex-1 text-destructive">
-              Could not load data from the API. Confirm the backend is running and reachable.
-            </span>
+    <AppShell>
+      {metrics.isError && (
+        <Notice
+          tone="error"
+          title="Some figures couldn't be loaded"
+          className="mb-6"
+          action={
             <Button variant="outline" size="sm" onClick={metrics.retryFailed}>
-              <RefreshCw /> Retry
+              <RotateCw /> Retry
             </Button>
-          </div>
-        )}
-
-        <SectionShell
-          id="overview"
-          index="01"
-          eyebrow="Executive overview"
-          title="Where procurement stands right now"
-          description="Headline figures, a rule-derived briefing, and the actions it recommends. Hand any line to the agent to dig in."
+          }
         >
-          <div className="space-y-6">
-            <DataQualityNotice issues={metrics.dataQualityIssues} />
-            {metrics.isLoading ? <KpiSkeletons /> : <KpiPanel data={metrics} />}
-            {metrics.isLoading ? (
-              <BriefingSkeletons />
-            ) : (
-              <Briefing insights={buildInsights(metrics)} actions={buildActions(metrics)} />
-            )}
-          </div>
-        </SectionShell>
+          Confirm the API is running and reachable. Anything that loaded is still shown.
+        </Notice>
+      )}
+      {/* Keyed by view, so each view enters with a short rise. */}
+      <motion.div
+        key={view}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <ViewContent view={view} metrics={metrics} />
+      </motion.div>
+      <CommandMenu />
+    </AppShell>
+  );
+}
 
-        <SectionShell
-          id="risk"
-          index="02"
-          eyebrow="AI Risk Review"
-          title="Detect, investigate, approve"
-          description="Rules find and rank the risks. The AI investigates the top ones and proposes actions. A person decides, and every step is audited."
-        >
-          <RiskReviewSection />
-        </SectionShell>
-
-        <SectionShell
-          id="analytics"
-          index="03"
-          eyebrow="Procurement analytics"
-          title="Spend, reliability and delay"
-          description="Which suppliers carry the most money, which deliver on time, and where the two collide."
-        >
+function ViewContent({ view, metrics }: { view: ViewId; metrics: DashboardMetrics }) {
+  switch (view) {
+    case "today":
+      return <TodayView metrics={metrics} />;
+    case "risks":
+      return <RiskReviewSection />;
+    case "analytics":
+      return (
+        <>
+          <ViewHeader
+            title="Analytics"
+            description="Which suppliers carry the money, which deliver on time, and where the two collide."
+          />
           {metrics.isLoading ? (
-            <ChartSkeletons />
+            <ChartsSkeleton />
           ) : (
             <ProcurementAnalytics
               spendBySupplier={metrics.spendBySupplier}
@@ -136,17 +94,17 @@ function Dashboard() {
               topDelayedSuppliers={metrics.topDelayedSuppliers}
             />
           )}
-        </SectionShell>
-
-        <SectionShell
-          id="data"
-          index="04"
-          eyebrow="Detailed Procurement Data"
-          title="The rows behind every number"
-          description="Search, sort and export the exact records the charts, briefing and agent work from."
-        >
+        </>
+      );
+    case "data":
+      return (
+        <>
+          <ViewHeader
+            title="Data"
+            description="The exact rows behind every chart, briefing line and agent answer. Search, sort and export."
+          />
           {metrics.isLoading ? (
-            <TableSkeleton />
+            <Skeleton className="h-[420px] rounded-xl" />
           ) : (
             <DetailedDataTabs
               reorderRecommendations={metrics.reorderRecommendations}
@@ -157,25 +115,23 @@ function Dashboard() {
               topDelayedSuppliers={metrics.topDelayedSuppliers}
             />
           )}
-        </SectionShell>
-
-        <SectionShell
-          id="reports"
-          index="05"
-          eyebrow="Executive report generation"
-          title="A report an executive can forward"
-          description="The weekly operations report, generated on demand as PDF and Markdown."
-        >
+        </>
+      );
+    case "reports":
+      return (
+        <>
+          <ViewHeader title="Reports" description="The weekly operations report, generated on demand as PDF and Markdown." />
           <GenerateReportButton />
-        </SectionShell>
-      </main>
+        </>
+      );
+  }
+}
 
-      <footer className="border-t border-hairline">
-        <div className="mx-auto flex w-full max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-muted-foreground sm:px-6">
-          <p>{DATA_MODE_LABEL[DATA_MODE].long}</p>
-          <p className="figure">FastAPI · PostgreSQL · MCP · Next.js</p>
-        </div>
-      </footer>
-    </>
+function ChartsSkeleton() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Loading charts">
+      <Skeleton className="h-[460px] rounded-xl" />
+      <Skeleton className="h-[360px] rounded-xl" />
+    </div>
   );
 }

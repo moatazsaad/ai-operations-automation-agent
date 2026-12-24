@@ -13,11 +13,13 @@ from app.services.procurement_metrics_service import (
 
 
 def build_operations_report() -> dict:
+    # Use the same four queries as the dashboard so the report follows the same rules.
     low_stock_items = fetch_low_stock_items()
     delayed_orders = fetch_delayed_purchase_orders()
     supplier_performance = fetch_supplier_performance()
     spend_by_supplier = fetch_procurement_spend_by_supplier()
 
+    # Show the first ten items to keep the weekly summary short.
     low_stock_lines = "\n".join(
         [
             f"- {item['item_name']} ({item['category']}): "
@@ -89,6 +91,7 @@ def build_operations_report() -> dict:
     markdown_path.write_text(report_text, encoding="utf-8")
 
     pdf_path = markdown_path.with_suffix(".pdf")
+    # Build the PDF from the figures we already fetched.
     doc = SimpleDocTemplate(str(pdf_path))
     styles = getSampleStyleSheet()
     elements = []

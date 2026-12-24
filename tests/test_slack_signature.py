@@ -45,3 +45,8 @@ def test_missing_signature_is_rejected():
     timestamp = str(int(time.time()))
 
     assert verify_slack_signature(BODY, timestamp, None) is False
+
+
+def test_malformed_headers_are_rejected():
+    assert not verify_slack_signature(BODY, "invalid", "v0=abc")
+    assert not verify_slack_signature(BODY, str(int(time.time())), "v0=é")

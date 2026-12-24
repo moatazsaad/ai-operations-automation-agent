@@ -63,6 +63,7 @@ def get_delayed_purchase_orders() -> list:
 # Tool for checking inventory items that need reorder
 @mcp.tool()
 def get_low_stock_items() -> list:
+    # The tool exposes one known query. The model never needs to write SQL.
     return fetch_low_stock_items()
 
 
@@ -91,8 +92,7 @@ def get_top_delayed_suppliers() -> list:
     """
     return fetch_top_delayed_suppliers()
 
-# Both risk tools are read-only, so they are deliberately NOT in
-# READ_ONLY_BLOCKED_MCP_TOOLS - the demo role and the risk analyst get them.
+# Both risk tools are listed in app.read_only_mcp.READ_ONLY_TOOLS.
 @mcp.tool()
 def get_risk_register() -> list:
     """

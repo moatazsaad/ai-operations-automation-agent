@@ -183,15 +183,22 @@ export function Markdown({ source }: { source: string }) {
           case "table": {
             const numeric = numericColumns(block.header, block.rows);
             return (
-              <div key={index} className="overflow-x-auto rounded-lg border border-hairline">
-                <table className="w-full text-left text-[0.8125rem]">
-                  <thead className="bg-muted/60">
+              // Focusable, so a keyboard user can scroll a wide table.
+              <div
+                key={index}
+                role="region"
+                aria-label="Table"
+                tabIndex={0}
+                className="scrollbar-thin overflow-x-auto rounded-lg border border-hairline focus-visible:-outline-offset-2"
+              >
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-sunken">
                     <tr>
                       {block.header.map((cell, j) => (
                         <th
                           key={j}
                           scope="col"
-                          className={`whitespace-nowrap px-3 py-2 font-medium text-muted-foreground ${numeric[j] ? "text-right" : ""}`}
+                          className={`whitespace-nowrap px-2.5 py-1.5 font-medium text-muted-foreground ${numeric[j] ? "text-right" : ""}`}
                         >
                           {renderInline(cell)}
                         </th>
@@ -202,7 +209,7 @@ export function Markdown({ source }: { source: string }) {
                     {block.rows.map((row, r) => (
                       <tr key={r} className="border-t border-hairline">
                         {block.header.map((_, j) => (
-                          <td key={j} className={`px-3 py-2 ${numeric[j] ? "figure text-right" : ""}`}>
+                          <td key={j} className={`px-2.5 py-1.5 align-top ${numeric[j] ? "tabular text-right whitespace-nowrap" : "min-w-[8rem]"}`}>
                             {renderInline(row[j] ?? "")}
                           </td>
                         ))}

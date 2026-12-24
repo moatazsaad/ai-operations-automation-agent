@@ -3,7 +3,7 @@
 // them for the demo role, but the server is what enforces it).
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { RiskReviewDetail } from "@/lib/types";
 
@@ -26,6 +26,7 @@ export function useRiskReview(runId: number | null) {
   return useQuery({
     queryKey: KEYS.review(runId ?? 0),
     queryFn: () => api.getRiskReview(runId as number),
+    // Wait until the user has picked a run before fetching its details.
     enabled: runId !== null,
   });
 }
@@ -34,13 +35,31 @@ export function useAuditEvents(runId: number | null) {
   return useQuery({
     queryKey: KEYS.audit(runId ?? 0),
     queryFn: () => api.getAuditEvents(runId as number),
+    // Show the history for the same run as the detail panel.
     enabled: runId !== null,
   });
+}
+
+// Lets any component (the sidebar, the Today view) see that a review is in
+// flight, even after the view that started it is gone.
+export const START_REVIEW_KEY = ["start-risk-review"] as const;
+
+export function useReviewRunning(): boolean {
+  return useIsMutating({ mutationKey: START_REVIEW_KEY }) > 0;
+}
+
+/** The newest review, if any: its summary row and its full detail. */
+export function useLatestReview() {
+  const reviews = useRiskReviews();
+  const latestId = reviews.data?.[0]?.id ?? null;
+  const latest = useRiskReview(latestId);
+  return { reviews, latestId, latest };
 }
 
 export function useStartRiskReview() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: START_REVIEW_KEY,
     mutationFn: () => api.startRiskReview(),
     onSuccess: (run: RiskReviewDetail) => {
       // The response already is the full run - cache it rather than refetch.

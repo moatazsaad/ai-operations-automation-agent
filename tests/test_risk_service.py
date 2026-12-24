@@ -41,6 +41,7 @@ def _by_key(register):
 
 
 def test_register_order_matches_seed_data(register):
+    # Check the order too. Only the first few risks get model time.
     assert [risk["risk_key"] for risk in register] == [
         "inventory_no_inbound:Hydraulic Hoses",            # critical, stockout first
         "inventory_delayed_inbound:Conveyor Belts",        # critical, sole source

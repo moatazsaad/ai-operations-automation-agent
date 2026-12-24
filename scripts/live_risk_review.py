@@ -27,12 +27,11 @@ import time
 import tests.conftest  # noqa: F401  - resets ai_ops_test and points DATABASE_URL at it
 
 import litellm
-from agents.mcp import MCPServerStdio, create_static_tool_filter
 from litellm.integrations.custom_logger import CustomLogger
 
+from app.read_only_mcp import ReadOnlyMCPServer
 from app.agent import build_model, mcp_server_params
 from app.database.db import get_connection
-from app.security import READ_ONLY_BLOCKED_MCP_TOOLS
 from app.services import action_service, audit_service
 from app.workflows.reasoners import LlmReasoner
 from app.workflows.risk_review import run_risk_review
@@ -69,10 +68,7 @@ def _clean_agent_tables() -> None:
 
 
 async def _review(max_risks: int) -> dict:
-    server = MCPServerStdio(
-        params=mcp_server_params(), cache_tools_list=True, name="live-readonly",
-        tool_filter=create_static_tool_filter(blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS),
-    )
+    server = ReadOnlyMCPServer(params=mcp_server_params(), name="live-readonly")
     async with server:
         return await run_risk_review(LlmReasoner(server), actor="live-validation", actor_role="operator",
                                      max_risks=max_risks, notifier=lambda channel, text: None)

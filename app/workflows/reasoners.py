@@ -25,6 +25,7 @@ from agents import Agent, ModelSettings, RunHooks, Runner
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from app.services.action_service import ACTION_CATALOG
+from app.services.evidence_service import stock_relation
 
 MAX_EVIDENCE_ITEMS = 8
 MAX_PROPOSALS = 5
@@ -166,11 +167,7 @@ def build_prompt(risk: dict) -> str:
     stock = facts["current_stock"]
     if stock is not None:
         for field in ("reorder_point", "safety_stock"):
-            threshold = facts[field]
-            relation = None
-            if threshold is not None:
-                relation = "below" if stock < threshold else "above" if stock > threshold else "equal to"
-            facts[f"stock_vs_{field}"] = relation
+            facts[f"stock_vs_{field}"] = stock_relation(stock, facts[field])
     allowed = {
         name: {"description": spec.description, "params_schema": spec.params_model.model_json_schema()}
         for name, spec in ACTION_CATALOG.items()
@@ -255,6 +252,7 @@ class LlmReasoner:
         )
 
     async def analyze(self, risk: dict) -> RiskAnalysis:
+        # Count the calls for this one risk, including any attempt to fix the response.
         counter = _CallCounter()
         self.last_tool_calls, self.last_output = counter.tool_calls, None
         try:
@@ -263,6 +261,7 @@ class LlmReasoner:
             try:
                 return parse_analysis(str(result.final_output))
             except ReasonerError as first_error:
+                # Give the formatter the conversation so it can fix the JSON without calling tools.
                 repair_input = result.to_input_list() + [{
                     "role": "user",
                     "content": f"{first_error}. Reply again with ONLY the JSON object described in your instructions.",

@@ -151,8 +151,8 @@ def load_snapshot() -> dict:
         cursor.close()
         conn.close()
 
-    # Reuse the dashboard's own supplier numbers rather than recomputing
-    # them, so the register can never disagree with the supplier table.
+    # This dashboard query opens its own connection. Supplier data may
+    # have changed since we read the inventory and orders above.
     suppliers = fetch_supplier_performance()
 
     return {
@@ -174,8 +174,10 @@ def recommended_order_quantity(item: dict) -> int | None:
     """Same formula as fetch_reorder_recommendations(): back up to
     reorder point plus safety stock. None when safety stock is missing -
     the quantity can't be computed, and is never guessed."""
+    # Missing safety stock means we cannot calculate a reliable quantity.
     if item["safety_stock"] is None:
         return None
+    # For Steel Brackets in the test data, 20 + 10 - 5 gives 25 units.
     return item["reorder_point"] + item["safety_stock"] - item["current_stock"]
 
 
@@ -217,6 +219,7 @@ def qualified_suppliers(snapshot: dict, item_name: str) -> list[str]:
     delivered_by = {supplier for item, supplier in snapshot["delivered_pairs"] if item == item_name}
 
     result = []
+    # Try suppliers that delivered this item before and have no late order for it.
     for name in sorted(delivered_by - delayed_for_item):
         stats = suppliers.get(name)
         if stats is None or dated_deliveries(stats) == 0:
@@ -232,8 +235,10 @@ def qualified_suppliers(snapshot: dict, item_name: str) -> list[str]:
 def _inventory_risk(snapshot: dict, item: dict) -> dict:
     name = item["item_name"]
     status = inventory_status(item)
+    # Start with this item alone so a late order for a different part cannot raise its risk.
     open_pos = [po for po in snapshot["open_purchase_orders"] if po["item_name"] == name]
     delayed = [po for po in open_pos if po["is_delayed"]]
+    # Without a due date we cannot say whether a delivery is late.
     undated = [po for po in open_pos if po["is_delayed"] is None]
     qualified = qualified_suppliers(snapshot, name)
     quantity = recommended_order_quantity(item)
@@ -251,10 +256,12 @@ def _inventory_risk(snapshot: dict, item: dict) -> dict:
     if delayed:
         risk_type = INVENTORY_DELAYED_INBOUND
         implicated = delayed
+        # Count the dollars tied up in late orders. This is an exposure estimate.
         value = round(sum(po["total_amount"] for po in delayed), 2)
         basis = "Value of the delayed inbound purchase orders for this item."
         urgency = max(po["days_late"] for po in delayed)
         sole_source = not qualified
+        # Running out or having no qualified backup makes this delay critical.
         if status == STOCKOUT or sole_source:
             severity = "critical"
         else:
@@ -427,6 +434,7 @@ def _overdue_po_risks(snapshot: dict, already_covered: set[int]) -> list[dict]:
 def detect_risks(snapshot: dict) -> list[dict]:
     """Apply every rule to a snapshot. Unordered; see prioritize()."""
     inventory_risks = [_inventory_risk(snapshot, item) for item in snapshot["inventory"]]
+    # Skip a separate overdue alert for any PO already covered by an inventory risk.
     covered = {po_id for risk in inventory_risks for po_id in risk["purchase_order_ids"]}
     return inventory_risks + _supplier_risks(snapshot) + _overdue_po_risks(snapshot, covered)
 
@@ -444,6 +452,7 @@ def prioritize(risks: list[dict]) -> list[dict]:
         key=lambda r: (
             SEVERITY_RANK[r["severity"]],
             0 if r["inventory_status"] == STOCKOUT else 1,
+            # Negative values put the largest dollar amounts first in an ascending sort.
             -r["value_at_risk"],
             -r["urgency_days"],
             r["risk_key"],

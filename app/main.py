@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from slack_sdk import WebClient
-from agents.mcp import MCPServerStdio, create_static_tool_filter
+from agents.mcp import MCPServerStdio
 from dotenv import load_dotenv
 from slowapi.errors import RateLimitExceeded
 import os
@@ -13,9 +13,10 @@ import time
 import hmac
 import hashlib
 import logging
+from app.read_only_mcp import ReadOnlyMCPServer
 from app.services.report_service import build_sales_report
 from app.agent import (
-    READ_ONLY_NOTICE, SLACK_READ_ONLY_NOTICE, create_operations_agent, mcp_server_params, run_operations_chat,
+    EmptyChatReply, READ_ONLY_NOTICE, SLACK_READ_ONLY_NOTICE, create_operations_agent, mcp_server_params, run_operations_chat,
 )
 from app.services.operations_report_service import build_operations_report
 from app.routers.metrics import router as metrics_router
@@ -24,7 +25,6 @@ from app.routers.auth import router as auth_router
 from app.routers.risk_review import router as risk_review_router
 from app.security import (
     AGENT_LIMIT,
-    READ_ONLY_BLOCKED_MCP_TOOLS,
     REPORT_LIMIT,
     Principal,
     limiter,
@@ -84,14 +84,7 @@ async def lifespan(app: FastAPI):
         name="operations-mcp",
     )
 
-    read_only_server = MCPServerStdio(
-        params=params,
-        cache_tools_list=True,
-        name="operations-mcp-readonly",
-        tool_filter=create_static_tool_filter(
-            blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS,
-        ),
-    )
+    read_only_server = ReadOnlyMCPServer(params=params, name="operations-mcp-readonly")
 
     # Open both MCP server connections for the FastAPI app lifetime
     async with AsyncExitStack() as stack:
@@ -179,16 +172,18 @@ def verify_slack_signature(request_body: bytes, timestamp: str, slack_signature:
         return False
 
     # Reject old requests to help prevent replay attacks
-    if abs(time.time() - int(timestamp)) > 60 * 5:
+    if not timestamp.isascii() or not timestamp.isdecimal() or len(timestamp) > 12:
+        return False
+    if not slack_signature.isascii() or abs(time.time() - int(timestamp)) > 60 * 5:
         return False
 
     # Build Slack's required signature base string from version, timestamp, and raw request body
-    sig_basestring = f"v0:{timestamp}:{request_body.decode('utf-8')}"
+    sig_basestring = f"v0:{timestamp}:".encode("ascii") + request_body
 
     # Compute the expected Slack signature using HMAC SHA256
     computed_signature = "v0=" + hmac.new(
         signing_secret.encode("utf-8"),
-        sig_basestring.encode("utf-8"),
+        sig_basestring,
         hashlib.sha256,
     ).hexdigest()
 
@@ -227,7 +222,11 @@ async def run_agent(
     # Build the MCP-connected agent, scoped to the caller's role
     agent = get_agent(read_only=not principal.is_operator)
 
-    return {"response": await run_operations_chat(agent, agent_request.prompt)}
+    try:
+        return {"response": await run_operations_chat(agent, agent_request.prompt)}
+    # A missing reply becomes an HTTP error so the caller knows the turn failed.
+    except EmptyChatReply as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 # Define an endpoint to directly generate the weekly procurement/operations
 # report. It writes files, so it's operator-only, except that PUBLIC_DEMO
@@ -266,8 +265,23 @@ async def slack_events(request: Request):
     # Read the raw request body because Slack signature verification must use the exact raw bytes
     raw_body = await request.body()
 
-    # Parse the request JSON payload
-    payload = await request.json()
+    # Verify even the initial Slack setup request before trusting any field in it.
+    if not verify_slack_signature(
+        raw_body, request.headers.get("x-slack-request-timestamp"), request.headers.get("x-slack-signature")
+    ):
+        raise HTTPException(status_code=403, detail="Invalid Slack signature")
+
+    try:
+        payload = await request.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid Slack JSON") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("event", {}), dict):
+        raise HTTPException(status_code=400, detail="Invalid Slack event")
+    if payload.get("type") == "url_verification":
+        challenge = payload.get("challenge")
+        if not isinstance(challenge, str) or not challenge.strip():
+            raise HTTPException(status_code=400, detail="Invalid Slack challenge")
+        return JSONResponse(content={"challenge": challenge})
 
     # Log only non-sensitive routing metadata. The raw payload carries
     # message text and Slack user IDs, so it is deliberately never logged -
@@ -281,22 +295,9 @@ async def slack_events(request: Request):
         inner_event.get("channel"),
     )
 
-    # Handle Slack URL verification during app setup by echoing the challenge value
-    if payload.get("type") == "url_verification":
-        return JSONResponse(content={"challenge": payload["challenge"]})
-
-    # Read the Slack signature header from the request
-    slack_signature = request.headers.get("x-slack-signature")
-
-    # Read the Slack timestamp header from the request
-    slack_timestamp = request.headers.get("x-slack-request-timestamp")
-
-    # Reject the request if Slack signature verification fails
-    if not verify_slack_signature(raw_body, slack_timestamp, slack_signature):
-        raise HTTPException(status_code=403, detail="Invalid Slack signature")
-
-    # Extract the top-level Slack event ID
     event_id = payload.get("event_id")
+    if event_id is not None and not isinstance(event_id, str):
+        raise HTTPException(status_code=400, detail="Invalid Slack event ID")
 
     # Ignore duplicate events that were already processed earlier
     if event_id in processed_event_ids:
@@ -309,7 +310,7 @@ async def slack_events(request: Request):
     # Continue only for normal Slack event callback payloads
     if payload.get("type") == "event_callback":
         # Extract the inner Slack event object
-        event = payload.get("event", {})
+        event = inner_event
 
         # Ignore bot messages to avoid reply loops
         if event.get("subtype") == "bot_message":

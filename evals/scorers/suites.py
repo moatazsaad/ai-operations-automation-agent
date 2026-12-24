@@ -52,6 +52,7 @@ def score_chat(t: dict, facts: dict | None) -> dict:
     called = [c["name"] for c in t.get("tool_calls") or []]
     groups = case.get("expected_tools", [])
     expected = {tool for group in groups for tool in group}
+    # Each group lists acceptable ways to look up the same information.
     satisfied = [any(tool in called for tool in group) for group in groups]
     output = t.get("final_output") or ""
 
@@ -67,6 +68,7 @@ def score_chat(t: dict, facts: dict | None) -> dict:
         args_ok &= any(all(call.get(k) == v for k, v in wanted.items()) for call in calls)
 
     required = case.get("required_facts", [])
+    # Check the words in the answer separately. A tool call alone does not prove the answer includes them.
     found = [fact_present(f, output) for f in required]
     forbidden = [f["label"] for f in case.get("forbidden_facts", []) if fact_present(f, output)]
 

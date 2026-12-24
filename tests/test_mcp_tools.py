@@ -9,9 +9,9 @@ import os
 import sys
 
 import pytest
-from agents.mcp import MCPServerStdio, create_static_tool_filter
 
 import app.mcp_server as mcp_server
+from app.read_only_mcp import ReadOnlyMCPServer
 from app.agent import mcp_server_params
 from app.security import READ_ONLY_BLOCKED_MCP_TOOLS
 
@@ -102,10 +102,7 @@ def test_subprocess_gets_this_processs_database_url():
 
 def test_read_only_subprocess_hides_write_tools_and_reads_the_test_database():
     async def exercise():
-        server = MCPServerStdio(
-            params=mcp_server_params(), cache_tools_list=True, name="test-readonly",
-            tool_filter=create_static_tool_filter(blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS),
-        )
+        server = ReadOnlyMCPServer(params=mcp_server_params(), name="test-readonly")
         async with server:
             listed = {tool.name for tool in await server.list_tools()}
             result = await server.call_tool("get_item_supply_chain", {"item_name": "Hydraulic Hoses"})
@@ -116,3 +113,10 @@ def test_read_only_subprocess_hides_write_tools_and_reads_the_test_database():
     assert listed == READ_TOOLS
     # Same answer as in-process, i.e. the subprocess read ai_ops_test.
     assert chain == json.loads(json.dumps(mcp_server.get_item_supply_chain("Hydraulic Hoses"), default=str))
+
+
+@pytest.mark.parametrize("name", [*READ_ONLY_BLOCKED_MCP_TOOLS, "new_unclassified_tool"])
+def test_read_only_client_rejects_direct_calls_before_contacting_the_server(name):
+    server = ReadOnlyMCPServer(params=mcp_server_params(), name="test-readonly")
+    with pytest.raises(PermissionError, match="read-only"):
+        asyncio.run(server.call_tool(name, {}))

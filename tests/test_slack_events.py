@@ -115,6 +115,10 @@ def _post_event(client: TestClient, text: str, user: str = REQUESTER, event_id: 
         "event_id": event_id or f"Ev-{time.time_ns()}",
         "event": {"type": "app_mention", "text": f"<@UBOT> {text}", "channel": CHANNEL, "user": user},
     }
+    return _post_signed(client, payload)
+
+
+def _post_signed(client, payload):
     body = json.dumps(payload).encode("utf-8")
     timestamp = str(int(time.time()))
     basestring = f"v0:{timestamp}:{body.decode('utf-8')}"
@@ -215,3 +219,18 @@ def test_unsigned_event_is_rejected(client, slack, report_builds):
 
     assert response.status_code == 403
     assert slack.messages == []
+
+
+
+def test_slack_setup_requires_a_valid_signature(client):
+    payload = {"type": "url_verification", "challenge": "setup-check"}
+    assert client.post("/slack/events", json=payload).status_code == 403
+    assert _post_signed(client, payload).json() == {"challenge": "setup-check"}
+
+
+@pytest.mark.parametrize("payload", [
+    {"type": "url_verification"}, {"type": "url_verification", "challenge": 123},
+    {"type": "url_verification", "challenge": " "}, [], {"event": "bad"}, {"event_id": []},
+])
+def test_invalid_signed_payload_is_a_client_error(client, payload):
+    assert _post_signed(client, payload).status_code == 400

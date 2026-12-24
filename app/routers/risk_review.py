@@ -37,6 +37,7 @@ def get_reasoner(request: Request) -> Reasoner:
     A dependency rather than a direct construction so tests can swap in a
     stub with app.dependency_overrides.
     """
+    # Even an operator starts the analyst with read-only tools.
     server = getattr(request.app.state, "mcp_server_read_only", None)
     if server is None:
         raise HTTPException(status_code=503, detail="The agent is not available")
@@ -64,6 +65,7 @@ async def start_review(
     principal: Principal = Depends(require_operator),
     reasoner: Reasoner = Depends(get_reasoner),
 ):
+    # Use the signed-in identity for the audit trail.
     run = await run_risk_review(reasoner, actor=principal.subject, actor_role=principal.role)
     # Read the actions in a thread for the same reason the orchestrator does.
     return await asyncio.to_thread(_run_detail, run["id"])

@@ -38,6 +38,7 @@ CREATE TABLE products (
     category TEXT             -- set by seed_synthetic.py
 );
 
+-- A customer buys a product from us. These sales rows feed the revenue metrics.
 CREATE TABLE orders (
     id          SERIAL PRIMARY KEY,
     customer_id INTEGER NOT NULL REFERENCES customers(id),
@@ -56,6 +57,7 @@ CREATE TABLE suppliers (
     name TEXT NOT NULL UNIQUE
 );
 
+-- Here we are the buyer. An empty actual delivery date means the PO is still open.
 CREATE TABLE purchase_orders (
     id                     SERIAL PRIMARY KEY,
     supplier_id            INTEGER NOT NULL REFERENCES suppliers(id),
@@ -70,6 +72,7 @@ CREATE TABLE purchase_orders (
 CREATE INDEX idx_purchase_orders_supplier ON purchase_orders (supplier_id);
 CREATE INDEX idx_purchase_orders_delivery ON purchase_orders (actual_delivery_date, expected_delivery_date);
 
+-- One row tells us how much we have and when to reorder that item.
 CREATE TABLE inventory (
     id              SERIAL PRIMARY KEY,
     item_name       TEXT NOT NULL,
@@ -87,6 +90,7 @@ CREATE TABLE inventory (
 -- as it stood when the run executed, plus the model's analysis of each
 -- risk - a snapshot, so an old run still shows what it was based on even
 -- after the underlying data changes.
+-- One run is a saved review. Several proposed actions can belong to it.
 CREATE TABLE agent_runs (
     id               SERIAL PRIMARY KEY,
     status           TEXT NOT NULL DEFAULT 'running'
@@ -142,6 +146,7 @@ CREATE UNIQUE INDEX uq_agent_actions_open
 -- for every role, including the app's. It does not stop TRUNCATE or
 -- DROP, and the table owner can remove the trigger - it guards against
 -- application bugs and casual edits, not against a database superuser.
+-- Each event adds a step to the history, so we can see who decided what.
 CREATE TABLE agent_audit_events (
     id          BIGSERIAL PRIMARY KEY,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),

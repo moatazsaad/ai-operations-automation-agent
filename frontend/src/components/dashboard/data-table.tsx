@@ -5,8 +5,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState, SearchField } from "@/components/ui/kit";
 import { cleanColumnName } from "@/lib/clean-column-name";
 import { formatMoney } from "@/lib/format";
 
@@ -23,6 +24,12 @@ function formatCell(column: string, value: unknown): string {
     if (/rate/.test(column)) return `${value.toFixed(2)}%`;
     if (/_id$/.test(column)) return String(value);
     return value.toLocaleString("en-US");
+  }
+  // Status codes read as words on screen ("automatically_detected_delay" ->
+  // "Automatically detected delay"); the CSV export keeps the raw value.
+  if (column === "status" && typeof value === "string") {
+    const words = value.replace(/_/g, " ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
   }
   return String(value);
 }
@@ -89,8 +96,8 @@ export function DataTable<T extends object>({
 
   if (records.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-hairline px-6 py-10 text-center text-sm text-muted-foreground">
-        {emptyMessage}
+      <div className="panel">
+        <EmptyState title={emptyMessage} />
       </div>
     );
   }
@@ -118,18 +125,8 @@ export function DataTable<T extends object>({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative w-full sm:w-72">
-          <span className="sr-only">Search this table</span>
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search rows..."
-            className="h-8 w-full rounded-lg border border-input bg-surface pr-3 pl-8 text-sm outline-none placeholder:text-muted-foreground/70 focus:border-primary/50 focus:ring-3 focus:ring-primary/15"
-          />
-        </label>
-        <p className="figure text-xs text-muted-foreground" aria-live="polite">
+        <SearchField value={query} onChange={setQuery} label="Search this table" placeholder="Search rows" className="w-full sm:w-72" />
+        <p className="tabular text-xs text-muted-foreground" aria-live="polite">
           {visible.length === records.length ? `${records.length} rows` : `${visible.length} of ${records.length} rows`}
         </p>
         <Button variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={visible.length === 0}>
@@ -137,10 +134,10 @@ export function DataTable<T extends object>({
         </Button>
       </div>
 
-      <div className="max-h-[540px] overflow-auto rounded-xl border border-hairline bg-surface">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-muted/90 backdrop-blur">
-            <tr>
+      <div className="panel scrollbar-thin max-h-[600px] overflow-auto">
+        <table className="w-full text-[0.8125rem]">
+          <thead className="sticky top-0 z-10 bg-sunken/95 backdrop-blur">
+            <tr className="border-b border-hairline">
               {columns.map((col) => {
                 const active = sort?.column === col;
                 const Icon = !active ? ArrowUpDown : sort.direction === "asc" ? ArrowUp : ArrowDown;
@@ -149,41 +146,49 @@ export function DataTable<T extends object>({
                     key={col}
                     scope="col"
                     aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
-                    className={`px-0 py-0 text-left font-medium whitespace-nowrap text-muted-foreground ${numeric[col] ? "text-right" : ""}`}
+                    className={`p-0 text-left font-medium whitespace-nowrap text-muted-foreground ${numeric[col] ? "text-right" : ""}`}
                   >
                     <button
                       type="button"
                       onClick={() => toggleSort(col)}
-                      className={`group inline-flex w-full items-center gap-1 px-3 py-2.5 text-xs transition-colors hover:text-foreground ${
+                      className={`group inline-flex w-full items-center gap-1 px-3.5 py-2.5 text-xs transition-colors hover:text-foreground focus-visible:-outline-offset-2 ${
                         numeric[col] ? "justify-end" : ""
                       } ${active ? "text-foreground" : ""}`}
                     >
                       {cleanColumnName(col)}
-                      <Icon className={`size-3 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-60"}`} />
+                      <Icon aria-hidden="true" className={`size-3 ${active ? "opacity-100" : "opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60"}`} />
                     </button>
                   </th>
                 );
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-hairline">
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-8 text-center text-muted-foreground">
-                  No rows match &ldquo;{query}&rdquo;.
+                <td colSpan={columns.length}>
+                  <EmptyState
+                    icon={SearchX}
+                    title={`No rows match \u201c${query}\u201d`}
+                    action={
+                      <Button variant="outline" size="sm" onClick={() => setQuery("")}>
+                        Clear search
+                      </Button>
+                    }
+                  />
                 </td>
               </tr>
             ) : (
               visible.map((row, i) => (
-                <tr key={i} className="border-t border-hairline transition-colors hover:bg-muted/40">
+                <tr key={i} className="transition-colors hover:bg-sunken/70">
                   {columns.map((col) => {
                     const missing = row[col] === null || row[col] === undefined;
                     return (
                       <td
                         key={col}
-                        className={`px-3 py-2 ${numeric[col] ? "figure text-right whitespace-nowrap" : ""} ${
-                          missing ? "italic text-sev-medium" : ""
-                        }`}
+                        className={`px-3.5 py-2 ${numeric[col] ? "tabular text-right whitespace-nowrap" : ""} ${
+                          /_id$/.test(col) ? "figure text-muted-foreground" : ""
+                        } ${missing ? "text-sev-medium-ink italic" : ""}`}
                       >
                         {formatCell(col, row[col])}
                       </td>

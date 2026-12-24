@@ -18,6 +18,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const { isLoading, isAuthenticated, guestAvailable, isError, error, retry, isRetrying } = useSession();
   const guest = useGuestSession();
 
+  // Wait for the session check so a guest login cannot replace an operator session.
   const startGuest = !isLoading && !isAuthenticated && guestAvailable && !wantsOperatorSignIn();
   const { mutate: startGuestSession, isIdle } = guest;
 
@@ -27,9 +28,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (isLoading || (startGuest && !guest.isError)) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 py-24" role="status">
-        <LogoMark className="h-10 w-10" animated />
-        <span className="eyebrow text-muted-foreground">Connecting to the control tower</span>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4" role="status">
+        <LogoMark className="size-10" animated />
+        <span className="text-[0.8125rem] text-muted-foreground">Connecting to the control tower…</span>
       </div>
     );
   }
@@ -38,11 +39,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // rather than showing a login form that can't work either.
   if (isError && !isAuthenticated) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center" role="alert">
-        <LogoMark className="h-10 w-10" />
-        <p className="text-sm font-medium">Can&apos;t reach the control tower right now.</p>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center" role="alert">
+        <LogoMark className="size-10" />
+        <p className="mt-2 text-base font-semibold">Can&apos;t reach the control tower right now</p>
         <p className="max-w-sm text-sm text-muted-foreground">{error?.message}</p>
-        <Button variant="outline" size="sm" onClick={() => retry()} disabled={isRetrying}>
+        <Button variant="outline" onClick={() => retry()} disabled={isRetrying} className="mt-2">
           <RotateCw className={isRetrying ? "animate-spin" : ""} /> Try again
         </Button>
       </div>

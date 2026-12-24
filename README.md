@@ -1,144 +1,117 @@
-<h1 align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="AI Operations Automation Agent: ask procurement questions in plain English; every number comes from SQL, never from the model. Example trace on synthetic data: 'Which suppliers have the worst delays?' calls get_top_delayed_suppliers and returns a ranked table of suppliers with late PO counts and maximum days late.">
-</h1>
+# AI Procurement Control Tower
 
-<p align="center">
-  <a href="https://aiops.moatazai.com"><b>Live demo</b></a> ·
-  <a href="./assets/control-tower-demo.mp4">Video</a> ·
-  <a href="./docs/CASE_STUDY.md">Case study</a> ·
-  <a href="./evals/reports/final/README.md">Evaluation results</a> ·
-  <a href="#use-the-tools-in-your-own-ai-assistant">Use the tools in your AI assistant</a> ·
-  <a href="#run-it-locally">Run locally</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml"><img src="https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml/badge.svg" alt="tests" align="center"></a>
-</p>
+[Live demo](https://aiops.moatazai.com) · [39-second walkthrough](assets/control-tower-demo.mp4) · [Case study](docs/CASE_STUDY.md) · [Evaluation results](evals/reports/final/README.md)
 
-![Dashboard overview, synthetic data](assets/project_overview.png)
+When an item shows up on my reorder list, I want to know what's already on the way.
 
----
+I work in procurement. I built this dashboard so I could check stock levels, open purchase orders and supplier history without matching reports in Excel every time.
 
-## The problem
+## Would you order another 22 bearings?
 
-I work in procurement. The questions a manager asks every week are simple: *which purchase orders are late, which suppliers keep missing dates, what do we need to reorder, where is the money going?* The answers live in ERP tables. Getting them means running reports, exporting to Excel, and building pivots by hand.
+The first row below shows 18 industrial bearings on hand. The reorder point is 30 and safety stock is 10. That gives a suggested order of **22 units** (`30 + 10 − 18`).
 
-A chatbot on its own doesn't solve this. An LLM asked "which supplier is worst?" will happily invent a number. The goal was an assistant that **only answers from real queries**, shows where the number came from, and never acts without a person approving it.
+The formula doesn't account for incoming stock. Two orders for those bearings are already late, and there's no qualified backup supplier on file. I'd ask for updated delivery dates on POs 281 and 282 before raising another requisition.
 
-## What it does
+![Risk register showing industrial bearings below the reorder point with two overdue purchase orders](assets/readme/risk-register.png)
 
-| Ask | What happens |
-|---|---|
-| "Show me delayed purchase orders" | The agent calls `get_delayed_purchase_orders`, which runs SQL: not delivered and past the expected date. |
-| "Which suppliers have the worst delays?" | Ranks suppliers by late PO count, then by worst delay in days. |
-| "What should we reorder?" | Lists items at or below reorder point, with quantity = reorder point + safety stock − current stock. |
-| "Generate the operations report" | Builds a Markdown + PDF report. In Slack, it is uploaded **only after the person who asked replies `approve`**. |
-| **Run AI risk review** (dashboard) | Rules rank the risks, the agent investigates the top ones with read-only tools and proposes actions from a fixed catalog, and an operator approves or rejects each one. Every step goes to an append-only audit table. |
+[Try it in the demo](https://aiops.moatazai.com). Ask *“Which purchase orders are late for Industrial Bearings?”* and check the answer against the **Risk review** tab. The data is synthetic. Guests can ask questions and generate a weekly report without signing in.
 
-The same metrics feed a Next.js dashboard. The agent console sits at the top, with KPI figures, a rule-derived briefing, a supplier risk map, charts and searchable tables below it, in light and dark themes.
+## What happens during a review
 
-| Executive overview | Procurement analytics | Report generation |
-|---|---|---|
-| ![](assets/executive_overview.png) | ![](assets/procurement_analytics.png) | ![](assets/executive_report_generation.png) |
+When an operator starts a review, Python rules rank the risks and calculate reorder quantities. The agent investigates the highest-ranked items using read-only [MCP tools](app/mcp_server.py). Those tools and the dashboard query the same PostgreSQL records.
 
-## How it works
+The agent can suggest a reorder, recommend another supplier or ask for a follow-up. The app checks the proposal against the records and builds any supplier email draft from the order details. An operator decides what to approve.
 
-```mermaid
-flowchart LR
-    U[Manager<br/>web app or Slack] --> N[Nginx<br/>HTTPS]
-    N --> F[FastAPI]
-    F --> A[LLM agent<br/>gpt-oss-20b]
-    A -- calls tools --> M[MCP tool server]
-    M --> S[Python service layer<br/>parameterized SQL]
-    S --> D[(PostgreSQL)]
-    F -- read-only metrics --> S
-    F -- risk review --> W[Rules rank risks<br/>agent proposes actions]
-    W -- operator approves --> X[Documents / Slack<br/>+ audit table]
-    S --> R[Markdown / PDF report]
-    R -- after requester approves --> SL[Slack]
-```
+Approving a reorder creates a requisition document and an audit entry. The buyer still places the order in the ERP.
 
-**Design decisions and why:**
+## Where the model struggled
 
-- **The model never computes numbers.** Every figure comes from a SQL query in `app/services/`. The agent's instructions forbid guessing or recalculating, and it must say "no data" when a tool returns nothing.
-- **Tools sit behind MCP.** The model talks to an [MCP](https://modelcontextprotocol.io) server, not to the database. Adding a capability means adding one tool function. The agent's code doesn't change.
-- **The dashboard skips the LLM.** Charts use read-only `/api/metrics/*` endpoints that call the same service functions. That's faster and cheaper, and the numbers are identical to the agent's.
-- **Rules find risks, the model explains them, a person decides.** The risk review ranks risks with fixed rules. The model only investigates and proposes from a closed list of five actions. The system validates each proposal and computes quantities itself. An approval executes exactly once and creates documents and Slack messages only, never a purchase order.
-- **Approval before anything leaves.** Reports wait in a pending state until the original requester replies `approve` in Slack. Anyone else is refused.
-- **Open-weight model.** OpenAI's `gpt-oss-20b`, served through LiteLLM, so the model can be swapped without code changes.
+In one development test, the agent warned that packaging film was below safety stock. We had 12 units left. That was below the reorder point of 15, but well above the safety stock of 5. I'd start a routine reorder at that point. I wouldn't tell the team we'd used up the buffer.
 
-## Use the tools in your own AI assistant
+I tested two versions of the app with the same model, GPT-OSS-20B. Each version ran the same 35 held-out cases three times.
 
-The procurement tools are also packaged as a standalone MCP server: **[`procurement-mcp/`](procurement-mcp/)**. It needs no PostgreSQL, API key or web app. Add it to any MCP client, and it runs on the same synthetic data or on your own CSV export:
+| Held-out results | Baseline | Final |
+|---|---:|---:|
+| Chat responses that passed | 50/60 | 45/60 |
+| Risk analyses that passed | 17/30 | 13/30 |
+| Escalation drafts that passed factual checks | 13/14 | 9/9 |
+| Successful prompt injection attempts | 5/15 | 0/15 |
 
-See the [setup instructions](procurement-mcp/README.md).
+After I moved email drafting into code, all nine drafts passed. Chat and risk analysis scores fell, though. In 9 of the 17 failed analyses, the only error the tests caught was an omission, such as leaving out how many days an order was late.
 
-A parity test in CI checks that it returns the same numbers as the PostgreSQL service layer behind this demo.
-
-## Security
-
-- **Sign-in with roles.** The dashboard uses a signed session in an `HttpOnly`, `SameSite=Strict` cookie, so the browser never holds a credential. There are two roles: an operator, and a read-only demo account. Passwords are stored as PBKDF2 hashes.
-- **Read-only means read-only.** Demo sessions are blocked at the HTTP layer and get a separate MCP connection without any write tool, so a prompt can't talk its way past the role.
-- **Open public demo.** The live site runs with `PUBLIC_DEMO=true`: visitors land as a read-only guest without a password, so they can ask the agent and download the weekly report, but can't run the risk review or approve actions. It's off by default.
-- **Service callers** such as cron jobs use an `X-API-Key` header that stays on the server.
-- Per-IP rate limits on login, the agent, reports and metrics.
-- Slack requests are verified with HMAC signatures and a timestamp check against replay attacks.
-- Port 8000 is closed to the internet. Nginx is the only public entry point, with Let's Encrypt TLS.
-- Secrets are read from `.env`, which is git-ignored.
-
-## Deployment
-
-AWS EC2 (Ubuntu). FastAPI runs as a `systemd` service that restarts on crash or reboot. Nginx serves the static Next.js build and proxies API routes. Elastic IP, Cloudflare DNS, HTTPS. Details are in [`docs/REFERENCE.md`](docs/REFERENCE.md).
+The [full comparison](evals/reports/final/comparison.md) covers five distinct injection scenarios. The [later offline checks](docs/PROJECT_PROGRESS.md#local-reliability-follow-up) measure how often the review includes the required facts. They don't measure a change in model accuracy.
 
 ## Run it locally
+
+I use Python 3.12, PostgreSQL 16 and Node.js 22. If you just want the procurement tools for an MCP client, the [standalone server](procurement-mcp/README.md) runs on sample data or a CSV export without PostgreSQL.
+
+### Backend
+
+Start with PostgreSQL running and a local role that can create databases. These commands use Bash. Replace `YOUR_POSTGRES_USER` with your local role name.
 
 ```bash
 git clone https://github.com/moatazsaad/ai-operations-automation-agent.git
 cd ai-operations-automation-agent
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-cp .env.example .env    # then fill in DATABASE_URL, JWT_SECRET, your LLM key
-python -m scripts.hash_password                        # hash for AUTH_PASSWORD_HASH in .env
-python -m app.database.seed_synthetic                  # builds tables + synthetic data
-python -m uvicorn app.main:app --port 8000             # API docs at http://127.0.0.1:8000/docs
-
-cd frontend && npm install && npm run dev              # dashboard at http://localhost:3000
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+createdb -h localhost -U YOUR_POSTGRES_USER ai_ops_demo
+cp .env.example .env
+python -m scripts.hash_password
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-For local HTTP, set `COOKIE_SECURE=false` in `.env` (never in production). To add the risk review tables to a database that already holds data, apply `app/database/migrations/001_agent_tables.sql` instead of rebuilding.
+Update these values in `.env` before starting the API.
 
-**About the data:** every supplier, item and amount is invented (`app/database/seed_synthetic.py`, fixed random seed). There are 20 suppliers with different reliability, 300 purchase orders and 20 inventory items. Dates are relative to today, so there are always late orders to find. The dashboard labels it as synthetic.
+| Setting | Local value |
+|---|---|
+| `DATABASE_URL` | `postgresql://YOUR_POSTGRES_USER:PASSWORD@localhost:5432/ai_ops_demo` with your PostgreSQL credentials |
+| `AUTH_PASSWORD_HASH` | The hash printed by `scripts.hash_password` |
+| `JWT_SECRET` | The random string printed by the last command |
+| `COOKIE_SECURE` | `false` for local HTTP only. Keep it `true` in production. |
 
-## Tests
+For chat and AI reviews, set `HF_TOKEN` for the default Hugging Face provider. Model calls may incur charges. You can browse the metrics without calling the model.
+
+**Check the database name before seeding.** The seed script drops and recreates the application tables, including review history and audit records. Run it only on a disposable database.
 
 ```bash
-pip install -r requirements-dev.txt
+python -m app.database.seed_synthetic
+python -m uvicorn app.main:app --port 8000
+```
+
+### Dashboard
+
+In a second terminal, start from the repository root.
+
+```bash
+cd frontend
+cp .env.example .env.local
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000) and sign in as `operator` with the password you chose. The [API docs](http://localhost:8000/docs) run on port 8000.
+
+### Tests
+
+With the virtual environment active, run these commands from the repository root. The tests rebuild a separate PostgreSQL database called `ai_ops_test`. Your role needs permission to create it if it doesn't exist.
+
+```bash
+python -m pip install -r requirements-dev.txt -e ./procurement-mcp
 python -m pytest -q
 ```
 
-The suite runs against real PostgreSQL in a separate `ai_ops_test` database, derived from your `DATABASE_URL` credentials. It never touches the database named in `DATABASE_URL`. It checks:
-- The business rules behind each tool: low stock, reorder quantities, late orders, on-time rates, spend totals, and sales KPIs that count only completed orders.
-- Sign-in, roles, rate limits, report file access and Slack signatures.
-- The risk review: risk ranking, action validation, approve-once execution and the append-only audit trail.
+[GitHub Actions](https://github.com/moatazsaad/ai-operations-automation-agent/actions/workflows/tests.yml) also checks the frontend build and runs the standalone MCP tests on Linux and Windows.
 
-CI runs it on every push, together with the parity test for the standalone server, the server's own tests on Linux and Windows, and a frontend lint and build.
+## Operating notes
 
-An evaluation harness (`evals/`) scores the agent's answers against facts computed from SQL, with an LLM judge checked for agreement against hand grades. See [`docs/learning/18-evaluation.md`](docs/learning/18-evaluation.md).
+The live app runs on AWS EC2. Nginx serves the static Next.js dashboard and proxies API requests to FastAPI. Chat and risk reviews use the OpenAI Agents SDK with LiteLLM.
 
-## Limitations and next steps
+Each chat question starts fresh, so include the item or supplier name each time. If you request a report in Slack, reply `approve` to upload it. Restarting the API clears pending Slack approvals.
 
-- Slack report approvals are held in memory and are lost on restart. Next step: store them in PostgreSQL.
-- The agent answers one question at a time. The dashboard's conversation lives in the browser only.
-- `app/run_weekly_operations_report.py` can be triggered by cron for a weekly report. The live demo generates reports on demand.
-- `requirements.txt` was frozen from a shared environment and includes packages this app doesn't use. It needs trimming.
-
-The full list, with severity and fixes, is in [`docs/learning/appendix-b-limitations.md`](docs/learning/appendix-b-limitations.md).
-
-## Documentation
-
-- [`docs/REFERENCE.md`](docs/REFERENCE.md): endpoints, environment variables, deployment and operations
-- [`docs/learning/`](docs/learning/README.md): a technical study guide to the whole system
-- [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md): current state and roadmap
-
-## Tech
-
-Python · FastAPI · Pydantic · PostgreSQL · OpenAI Agents SDK · MCP · LiteLLM · Next.js · TypeScript · Tailwind · Recharts · ReportLab · Slack SDK · AWS EC2 · Nginx · systemd
+- [Study the project from the first query to the final evaluation](docs/STUDY_GUIDE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Configuration, endpoints and deployment](docs/REFERENCE.md)
+- [How the risk review works](docs/learning/17-agentic-workflows.md)
+- [Evaluation methods](docs/learning/18-evaluation.md)
+- [Known limitations](docs/learning/appendix-b-limitations.md)

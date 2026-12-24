@@ -7,9 +7,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Loader2, Lock, X } from "lucide-react";
+import { Check, FileText, Info, Loader2, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Notice } from "@/components/ui/kit";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +22,9 @@ import {
 import { ActionStatusBadge } from "./risk-badges";
 import { useDecideAction } from "@/hooks/use-risk-review";
 import type { RiskAction } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-const ACTION_LABEL: Record<string, string> = {
+export const ACTION_LABEL: Record<string, string> = {
   escalate_supplier_delay: "Supplier escalation (draft)",
   raise_reorder_requisition: "Purchase requisition",
   recommend_alternative_supplier: "Alternative supplier",
@@ -44,6 +46,7 @@ export function ActionCard({ action, canDecide }: { action: RiskAction; canDecid
   const [pending, setPending] = useState<"approve" | "reject" | null>(null);
   const [note, setNote] = useState("");
   const decide = useDecideAction(action.run_id);
+  const proposed = action.status === "proposed";
 
   function confirm() {
     if (!pending) return;
@@ -55,73 +58,87 @@ export function ActionCard({ action, canDecide }: { action: RiskAction; canDecid
 
   return (
     <div
-      className={`rounded-xl border px-4 py-3 text-sm ${
-        action.status === "proposed" ? "border-primary/30 bg-primary/[0.04]" : "border-hairline bg-background/60"
-      }`}
+      className={cn(
+        "rounded-lg border text-sm transition-colors",
+        proposed ? "border-agent/30 bg-surface shadow-[0_0_0_3px_color-mix(in_oklch,var(--agent)_6%,transparent)]" : "border-hairline bg-sunken/50"
+      )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="px-4 pt-3 pb-3.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <ActionStatusBadge status={action.status} />
-          <span className="text-xs text-muted-foreground">
-            {ACTION_LABEL[action.action_type] ?? action.action_type}
-          </span>
+          <span className="text-xs text-muted-foreground">{ACTION_LABEL[action.action_type] ?? action.action_type}</span>
+          <span className="figure ml-auto text-[0.6875rem] text-muted-foreground">#{action.id}</span>
         </div>
-        <span className="font-mono text-xs text-muted-foreground">#{action.id}</span>
+
+        <p className="mt-2 font-medium text-pretty">{action.title}</p>
+        <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted-foreground text-pretty">
+          <span className="font-medium text-foreground/80">Why: </span>
+          {action.rationale}
+        </p>
+
+        <ActionDetails action={action} />
+        <ActionResult action={action} />
+
+        {decide.isError && (
+          <Notice tone="error" className="mt-3">
+            {decide.error.message}
+          </Notice>
+        )}
       </div>
 
-      <p className="mt-2 font-medium">{action.title}</p>
-      <p className="mt-1 text-muted-foreground">
-        <span className="font-medium text-foreground">Why: </span>
-        {action.rationale}
-      </p>
-
-      <ActionDetails action={action} />
-      <ActionResult action={action} />
-
-      {decide.isError && <p className="mt-2 text-destructive">{decide.error.message}</p>}
-
-      {action.status === "proposed" &&
+      {proposed &&
         (canDecide ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => setPending("approve")} disabled={decide.isPending}>
-              <Check className="h-4 w-4" /> Approve
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setPending("reject")} disabled={decide.isPending}>
-              <X className="h-4 w-4" /> Reject
-            </Button>
-            <span className="text-xs text-muted-foreground">{ACTION_EFFECT[action.action_type]}</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-hairline bg-sunken/60 px-4 py-2.5">
+            <p className="flex min-w-0 flex-1 basis-56 items-start gap-1.5 text-xs text-muted-foreground">
+              <Info aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+              {ACTION_EFFECT[action.action_type]}
+            </p>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setPending("reject")} disabled={decide.isPending}>
+                <X /> Reject
+              </Button>
+              <Button size="sm" onClick={() => setPending("approve")} disabled={decide.isPending}>
+                <Check /> Approve
+              </Button>
+            </div>
           </div>
         ) : (
-          <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <Lock className="h-3.5 w-3.5" /> Awaiting operator approval. The demo account can view but not decide.
+          <p className="flex items-center gap-2 border-t border-hairline bg-sunken/60 px-4 py-2.5 text-xs text-muted-foreground">
+            <Lock aria-hidden="true" className="size-3.5 shrink-0" /> Waiting for an operator. This account can view
+            but not decide.
           </p>
         ))}
 
       <Dialog open={pending !== null} onOpenChange={(open) => !open && !decide.isPending && setPending(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{pending === "approve" ? "Approve and execute?" : "Reject this action?"}</DialogTitle>
+            <DialogTitle>{pending === "approve" ? "Approve and execute this action?" : "Reject this action?"}</DialogTitle>
             <DialogDescription>
-              {action.title}.{" "}
+              <span className="font-medium text-foreground">{action.title}.</span>{" "}
               {pending === "approve"
-                ? `${ACTION_EFFECT[action.action_type] ?? ""} It is re-checked against current data first.`
-                : "It will not be executed, and a later review may propose it again."}
+                ? `${ACTION_EFFECT[action.action_type] ?? ""} It's re-checked against current data first.`
+                : "It won't be executed, and a later review may propose it again."}
             </DialogDescription>
           </DialogHeader>
-          <Textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={500}
-            placeholder="Optional note for the audit trail"
-            aria-label="Decision note"
-          />
+          <div className="space-y-1.5">
+            <label htmlFor={`note-${action.id}`} className="text-[0.8125rem] font-medium">
+              Note for the audit trail <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <Textarea
+              id={`note-${action.id}`}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={500}
+              placeholder={pending === "approve" ? "e.g. Confirmed with the buyer" : "e.g. Already being handled"}
+            />
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)} disabled={decide.isPending}>
               Cancel
             </Button>
             <Button onClick={confirm} disabled={decide.isPending} variant={pending === "reject" ? "destructive" : "default"}>
-              {decide.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              {pending === "approve" ? "Approve" : "Reject"}
+              {decide.isPending && <Loader2 className="animate-spin" />}
+              {pending === "approve" ? "Approve and execute" : "Reject action"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -134,43 +151,50 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : value == null ? "" : String(value);
 }
 
+function Detail({ children }: { children: React.ReactNode }) {
+  return <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{children}</p>;
+}
+
 function ActionDetails({ action }: { action: RiskAction }) {
   const p = action.params;
   switch (action.action_type) {
     case "escalate_supplier_delay":
       return (
-        <div className="mt-2 rounded-md border bg-muted/40 px-3 py-2">
-          <p className="text-xs text-muted-foreground">
-            Draft to {text(p.supplier_name)} ·{" "}
-            {/* Escalations proposed before stage 6 have no request and a model-written body. */}
-            {p.request ? "written by the system from the purchase order data" : "written by the AI model"}
-          </p>
-          <p className="mt-1 font-medium">{text(p.subject)}</p>
-          <p className="mt-1 whitespace-pre-wrap">{text(p.body)}</p>
-        </div>
+        <figure className="mt-3 overflow-hidden rounded-md border border-hairline bg-sunken">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-3 py-2 text-xs">
+            <span>
+              <span className="text-muted-foreground">To </span>
+              <span className="font-medium">{text(p.supplier_name)}</span>
+            </span>
+            <span className="text-muted-foreground">
+              {/* Escalations proposed before stage 6 have no request and a model-written body. */}
+              {p.request ? "Written by the system from PO data" : "Written by the AI model"}
+            </span>
+          </figcaption>
+          <div className="px-3 py-2.5">
+            <p className="text-[0.8125rem] font-medium">{text(p.subject)}</p>
+            <p className="mt-1.5 text-[0.8125rem] leading-relaxed whitespace-pre-wrap text-foreground/85">{text(p.body)}</p>
+          </div>
+        </figure>
       );
     case "raise_reorder_requisition":
       return (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Quantity {text(p.quantity)} (computed by the system) · Suggested supplier:{" "}
-          {text(p.suggested_supplier) || "buyer to select"}
-        </p>
+        <Detail>
+          Quantity <span className="tabular font-medium text-foreground">{text(p.quantity)}</span> (computed by the
+          system) · Suggested supplier: {text(p.suggested_supplier) || "buyer to select"}
+        </Detail>
       );
     case "recommend_alternative_supplier":
       return (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {text(p.current_supplier_name)} → {text(p.alternative_supplier_name)} (qualified: delivered this item on
-          time before, no current delay)
-        </p>
+        <Detail>
+          {text(p.current_supplier_name)} → <span className="font-medium text-foreground">{text(p.alternative_supplier_name)}</span>{" "}
+          (qualified: delivered this item on time before, no current delay)
+        </Detail>
       );
     case "flag_supplier_for_review":
-      return <p className="mt-2 text-xs text-muted-foreground">Reason: {text(p.reason)}</p>;
+      return <Detail>Reason: {text(p.reason)}</Detail>;
     case "notify_operations_channel":
-      return (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Posts the risk title and summary, written by the system from current data. No AI-written text is sent.
-        </p>
-      );
+      return <Detail>Posts the risk title and summary, written by the system from current data. No AI-written text is sent.</Detail>;
     default:
       return null;
   }
@@ -180,17 +204,20 @@ function ActionResult({ action }: { action: RiskAction }) {
   if (action.status === "proposed") return null;
   const who = action.decided_by ? `${action.decided_by} (${action.decided_role})` : "unknown";
   return (
-    <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+    <div className="mt-3 space-y-1 border-t border-hairline pt-2.5 text-xs text-muted-foreground">
       <p>
-        {action.status === "rejected" ? "Rejected" : "Approved"} by {who}
-        {action.decided_at && ` at ${new Date(action.decided_at).toLocaleString()}`}
-        {action.decision_note && ` - "${action.decision_note}"`}
+        {action.status === "rejected" ? "Rejected" : "Approved"} by <span className="text-foreground">{who}</span>
+        {action.decided_at && ` · ${new Date(action.decided_at).toLocaleString()}`}
       </p>
+      {action.decision_note && <p className="italic">&ldquo;{action.decision_note}&rdquo;</p>}
       {action.status === "failed" && action.error_message && (
-        <p className="text-destructive">Not executed: {action.error_message}</p>
+        <p className="text-sev-critical-ink">Not executed: {action.error_message}</p>
       )}
       {action.status === "executed" && action.outcome && "document_path" in action.outcome && (
-        <p>Document written: {text(action.outcome.document_path)}</p>
+        <p className="flex items-center gap-1.5">
+          <FileText aria-hidden="true" className="size-3.5" />
+          <span className="figure break-all">{text(action.outcome.document_path)}</span>
+        </p>
       )}
     </div>
   );

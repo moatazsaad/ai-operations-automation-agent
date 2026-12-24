@@ -1,15 +1,20 @@
-// Procurement analytics: the supplier risk map first (where spend and
-// unreliability meet), then the four top-10 rankings and the delay
-// severity comparison. Every chart reads the metrics the page already has.
+// Procurement analytics: where spend and unreliability meet (the risk map
+// and its watch list), every supplier side by side (the scorecard), how late
+// the worst suppliers run (the dumbbell), and which items are short and by
+// how much (stock position). Every chart reads metrics the page already has.
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Panel } from "@/components/ui/kit";
+import { AgentMark } from "@/components/agent/agent-mark";
 import { useAgent } from "@/components/agent/agent-context";
+import { useView } from "@/hooks/use-view";
 import { SupplierRiskMap, supplierRiskModel } from "./charts/supplier-risk-map";
-import { TopNBarChart } from "./charts/top-n-bar-chart";
-import { DelaySeverityChart } from "./charts/delay-severity-chart";
-import { CHART_COLORS } from "@/lib/colors";
-import { formatMoney, formatMoneyCompact, pluralize } from "@/lib/format";
+import { SupplierScorecard } from "./charts/supplier-scorecard";
+import { DelayDumbbell } from "./charts/delay-dumbbell";
+import { StockPosition } from "./charts/stock-position";
+import { formatMoneyCompact, pluralize } from "@/lib/format";
 import type { SupplierSpend, SupplierPerformance, ReorderRecommendation, TopDelayedSupplier } from "@/lib/types";
 
 interface ProcurementAnalyticsProps {
@@ -19,139 +24,97 @@ interface ProcurementAnalyticsProps {
   topDelayedSuppliers: TopDelayedSupplier[];
 }
 
-function Panel({
-  title,
-  subtitle,
-  children,
-  className = "",
-}: {
-  title: string;
-  subtitle?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <figure className={`min-w-0 bg-surface p-5 sm:p-6 ${className}`}>
-      <figcaption className="mb-4">
-        <p className="text-sm font-semibold tracking-tight">{title}</p>
-        {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
-      </figcaption>
-      {children}
-    </figure>
-  );
-}
-
 export function ProcurementAnalytics({
-  spendBySupplier,
   supplierPerformance,
   reorderRecommendations,
   topDelayedSuppliers,
 }: ProcurementAnalyticsProps) {
   const model = supplierRiskModel(supplierPerformance);
+  const watchNames = new Set(model.watch.map((s) => s.supplier_name));
   const { ask, isPending } = useAgent();
+  const { navigate } = useView();
 
   return (
     <div className="space-y-6">
-      {/* Featured: the risk map with its reading beside it. */}
-      <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-hairline bg-hairline gap-px lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-        <Panel
-          title="Supplier risk map"
-          subtitle="Spend against delivered on-time rate · bubble size = delayed POs · dashed lines at the mean rate and median spend"
-        >
+      <div className="panel grid grid-cols-1 overflow-hidden @4xl:grid-cols-[minmax(0,1fr)_300px]">
+        <figure className="min-w-0 p-5 sm:p-6">
+          <figcaption className="mb-4">
+            <h2 className="text-[0.9375rem] font-semibold tracking-[-0.01em]">Supplier risk map</h2>
+            <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
+              Spend against delivered on-time rate. The shaded corner is high spend with a below-average rate.
+            </p>
+          </figcaption>
           <SupplierRiskMap suppliers={supplierPerformance} />
-        </Panel>
-        <div className="flex flex-col bg-surface p-5 sm:p-6">
-          <p className="eyebrow text-muted-foreground">Watch list</p>
-          <p className="mt-2 figure text-[2.25rem] leading-none font-medium text-sev-critical">{model.watch.length}</p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {model.watch.length === 1 ? "supplier combines" : "suppliers combine"} above-median spend with a
-            below-average on-time rate ({model.meanRate.toFixed(1)}%).
+        </figure>
+        <aside aria-labelledby="watch-title" className="flex flex-col border-t border-hairline bg-sunken/50 p-5 @4xl:border-t-0 @4xl:border-l sm:p-6">
+          <h3 id="watch-title" className="text-[0.8125rem] text-muted-foreground">
+            Watch list
+          </h3>
+          <p className="mt-1 text-[2.5rem] leading-none font-semibold tracking-[-0.03em]">{model.watch.length}</p>
+          <p className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground text-pretty">
+            {model.watch.length === 1 ? "supplier combines" : "suppliers combine"} above-median spend with an on-time rate
+            below the {model.meanRate.toFixed(1)}% average.
           </p>
-          <ul className="mt-5 flex-1 space-y-0 overflow-y-auto">
-            {model.watch
+          <ul className="mt-4 flex-1 divide-y divide-hairline border-y border-hairline">
+            {[...model.watch]
               .sort((a, b) => b.total_spend - a.total_spend)
               .map((s) => (
-                <li key={s.supplier_name} className="flex items-baseline justify-between gap-3 border-t border-hairline py-2.5 text-sm">
-                  <span className="min-w-0 truncate">{s.supplier_name}</span>
-                  <span className="figure shrink-0 text-xs text-muted-foreground">
+                <li key={s.supplier_name} className="flex items-baseline justify-between gap-3 py-2.5 text-[0.8125rem]">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sev-critical" />
+                    <span className="truncate font-medium">{s.supplier_name}</span>
+                  </span>
+                  <span className="tabular shrink-0 text-xs text-muted-foreground">
                     {formatMoneyCompact(s.total_spend)} · {s.on_time_delivery_rate.toFixed(0)}%
                   </span>
                 </li>
               ))}
+            {model.watch.length === 0 && <li className="py-3 text-[0.8125rem] text-muted-foreground">Nobody on the watch list.</li>}
           </ul>
           {model.watch.length > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-4 w-full"
+              disabled={isPending}
               onClick={() =>
                 ask(
-                  `Compare delivery performance and open delayed purchase orders for ${model.watch
-                    .map((s) => s.supplier_name)
-                    .join(", ")}`,
+                  `Compare delivery performance and open delayed purchase orders for ${model.watch.map((s) => s.supplier_name).join(", ")}`,
                   { reveal: true }
                 )
               }
-              disabled={isPending}
-              className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-lg border border-hairline px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50"
             >
-              <Sparkles className="size-3.5" /> Ask the agent about {model.watch.length === 1 ? "this supplier" : "these suppliers"}
-            </button>
+              <AgentMark size="sm" className="-ml-1 size-5 rounded-[5px]" /> Ask the agent to compare them
+            </Button>
           )}
           {model.unrated > 0 && (
-            <p className="mt-4 text-xs text-muted-foreground">
-              {pluralize(model.unrated, "supplier")} with no deliveries yet {model.unrated === 1 ? "is" : "are"} not
-              plotted - there is no on-time rate to place.
+            <p className="mt-3 text-xs text-muted-foreground">
+              {pluralize(model.unrated, "supplier")} with nothing delivered yet {model.unrated === 1 ? "is" : "are"} not
+              plotted - there&apos;s no on-time rate to place.
             </p>
           )}
-        </div>
+        </aside>
       </div>
 
-      <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-hairline bg-hairline gap-px md:grid-cols-2">
-        <Panel title="Spend by supplier" subtitle="Top 10 by total procurement spend">
-          <TopNBarChart
-            data={spendBySupplier.map((s) => ({ name: s.supplier_name, value: s.total_spend }))}
-            color={CHART_COLORS.blue}
-            valueLabel="Total spend"
-            format={formatMoney}
-            axisFormat={formatMoneyCompact}
-          />
-        </Panel>
+      <Panel
+        id="scorecard"
+        title="Supplier scorecard"
+        description="Every supplier, sortable. Spend share is of total procurement spend; on-time counts delivered POs only."
+        actions={
+          <Button variant="ghost" size="sm" onClick={() => navigate("data")}>
+            Raw tables <ArrowRight />
+          </Button>
+        }
+      >
+        <SupplierScorecard suppliers={supplierPerformance} watch={watchNames} />
+      </Panel>
 
-        <Panel title="Delivered on-time rate" subtitle="Top 10 suppliers by share of delivered POs that arrived on time">
-          <TopNBarChart
-            data={supplierPerformance.map((s) => ({ name: s.supplier_name, value: s.on_time_delivery_rate }))}
-            color={CHART_COLORS.green}
-            valueLabel="On-time rate"
-            format={(n) => `${n.toFixed(1)}%`}
-            axisFormat={(n) => `${n}%`}
-          />
+      <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-2">
+        <Panel id="delays" title="How late the worst suppliers run" description="Suppliers with the longest average delay, by days past the expected date." bodyClassName="px-5 pb-5">
+          <DelayDumbbell data={topDelayedSuppliers} />
         </Panel>
-
-        <Panel title="Delayed purchase orders" subtitle="Top 10 suppliers by open delayed POs">
-          <TopNBarChart
-            data={supplierPerformance.map((s) => ({ name: s.supplier_name, value: s.delayed_purchase_orders }))}
-            color={CHART_COLORS.magenta}
-            valueLabel="Delayed POs"
-          />
-        </Panel>
-
-        <Panel title="Inventory risk by item" subtitle="Top 10 items by recommended order quantity">
-          <TopNBarChart
-            // An item with no computable quantity has no bar, rather than a
-            // bar of 0; the data-quality notice lists it.
-            data={reorderRecommendations.flatMap((r) =>
-              r.recommended_order_quantity === null ? [] : [{ name: r.item_name, value: r.recommended_order_quantity }]
-            )}
-            color={CHART_COLORS.yellow}
-            valueLabel="Units to order"
-          />
-        </Panel>
-
-        <Panel
-          title="Top delayed suppliers"
-          subtitle="Average against maximum days late, for the suppliers with the longest average delay"
-          className="md:col-span-2"
-        >
-          <DelaySeverityChart data={topDelayedSuppliers} />
+        <Panel id="stock" title="Stock position" description="Items below their reorder point, most depleted first." bodyClassName="px-5 pb-5">
+          <StockPosition items={reorderRecommendations} />
         </Panel>
       </div>
     </div>

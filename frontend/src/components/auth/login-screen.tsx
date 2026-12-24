@@ -1,24 +1,27 @@
 // Sign-in screen shown instead of the dashboard when there's no session.
 // It is the first thing a visitor sees, so the left half says what the
-// product is; the right half signs in. Credentials go straight to POST
-// /auth/login; the server replies with an HttpOnly cookie, so nothing
-// sensitive is ever held in component state beyond the moment of submission.
+// product is - as the four-stage pipeline it actually runs - and the right
+// half signs in. Credentials go straight to POST /auth/login; the server
+// replies with an HttpOnly cookie, so nothing sensitive is ever held in
+// component state beyond the moment of submission.
 "use client";
 
 import { useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, Database, ListOrdered, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Database, ListOrdered, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/kit";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LogoMark } from "@/components/brand/logo-mark";
+import { AgentMark } from "@/components/agent/agent-mark";
 import { setWantsOperatorSignIn, useGuestSession, useLogin, useSession } from "@/hooks/use-session";
 import { DATA_MODE, DATA_MODE_LABEL } from "@/lib/data-mode";
 
-const CAPABILITIES = [
-  { icon: Database, text: "Live supplier, inventory and purchase-order data" },
-  { icon: ListOrdered, text: "Risks detected and ranked by fixed, auditable rules" },
-  { icon: Sparkles, text: "An AI agent that investigates through read-only tools" },
-  { icon: ShieldCheck, text: "Every proposed action waits for human approval" },
+const PIPELINE = [
+  { icon: Database, title: "Live records", text: "Suppliers, inventory and purchase orders in PostgreSQL." },
+  { icon: ListOrdered, title: "Rules rank the risk", text: "Fixed, auditable rules decide what matters - not the model." },
+  { icon: "agent" as const, title: "The agent investigates", text: "An LLM analyses the top risks through read-only MCP tools." },
+  { icon: ShieldCheck, title: "A person approves", text: "Every proposed action waits for an operator, and is audited." },
 ];
 
 export function LoginScreen() {
@@ -35,57 +38,72 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="grid grid-cols-1 min-h-dvh flex-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       {/* Story */}
-      <section className="relative overflow-hidden border-b border-hairline px-6 py-10 sm:px-10 lg:border-r lg:border-b-0 lg:px-14 lg:py-14">
-        <div aria-hidden="true" className="dot-grid pointer-events-none absolute inset-0" />
+      <section className="relative overflow-hidden border-b border-hairline bg-sunken px-6 py-10 sm:px-12 lg:border-r lg:border-b-0 lg:px-16 lg:py-14">
+        <div aria-hidden="true" className="grid-lattice pointer-events-none absolute inset-0" />
+        <div aria-hidden="true" className="pointer-events-none absolute -top-48 -right-32 size-[34rem] rounded-full bg-agent/[0.08] blur-3xl" />
         <div className="relative flex h-full flex-col">
           <div className="flex items-center gap-2.5">
-            <LogoMark className="h-8 w-8" animated />
+            <LogoMark className="size-8" animated />
             <span className="leading-none">
-              <span className="block text-sm font-semibold tracking-tight">Control Tower</span>
-              <span className="eyebrow mt-0.5 block !text-[0.5625rem] text-muted-foreground">AI Procurement</span>
+              <span className="block text-sm font-semibold tracking-[-0.01em]">Control Tower</span>
+              <span className="mt-1 block text-xs text-muted-foreground">AI procurement</span>
             </span>
           </div>
 
           <div className="my-auto max-w-xl py-12 lg:py-0">
             <motion.h1
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="font-display text-[2.6rem] leading-[1.02] tracking-[-0.02em] text-balance sm:text-[3.5rem]"
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-[3rem]"
             >
-              AI Procurement Control Tower
+              Procurement risk, found by rules, investigated by AI,{" "}
+              <span className="text-muted-foreground">approved by people.</span>
             </motion.h1>
             <motion.p
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.08, duration: 0.5 }}
-              className="mt-5 text-base leading-relaxed text-muted-foreground"
+              transition={{ delay: 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-5 max-w-lg text-[0.9375rem] leading-relaxed text-muted-foreground"
             >
-              Supplier delays, stock-outs and spend in one place - with an operations agent you can question in
-              plain English, and a risk review that proposes actions for a person to approve.
+              Supplier delays, stock-outs and spend in one place, with an operations agent you can question in plain
+              English and a review that proposes actions for a person to approve.
             </motion.p>
-            <ul className="mt-8 space-y-3">
-              {CAPABILITIES.map(({ icon: Icon, text }, i) => (
+            <ol className="mt-10 space-y-0">
+              {PIPELINE.map((step, i) => (
                 <motion.li
-                  key={text}
+                  key={step.title}
                   initial={{ opacity: 0, x: -6 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.15 + i * 0.07 }}
-                  className="flex items-center gap-3 text-sm"
+                  transition={{ delay: 0.16 + i * 0.07, duration: 0.4 }}
+                  className="relative flex gap-4 pb-5 last:pb-0"
                 >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface">
-                    <Icon className="size-3.5" />
+                  {i < PIPELINE.length - 1 && (
+                    <span aria-hidden="true" className="absolute top-9 bottom-1 left-4 w-px bg-border" />
+                  )}
+                  {step.icon === "agent" ? (
+                    <AgentMark />
+                  ) : (
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-hairline bg-surface">
+                      <step.icon className="size-4" aria-hidden="true" />
+                    </span>
+                  )}
+                  <span className="pt-0.5">
+                    <span className="block text-sm font-medium">
+                      <span className="figure mr-1.5 text-xs text-muted-foreground">0{i + 1}</span>
+                      {step.title}
+                    </span>
+                    <span className="block text-[0.8125rem] text-muted-foreground">{step.text}</span>
                   </span>
-                  {text}
                 </motion.li>
               ))}
-            </ul>
+            </ol>
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            FastAPI · PostgreSQL · MCP · Next.js — {DATA_MODE_LABEL[DATA_MODE].short.toLowerCase()}
+          <p className="figure text-xs text-muted-foreground">
+            FastAPI · PostgreSQL · MCP · Next.js · {DATA_MODE_LABEL[DATA_MODE].short.toLowerCase()}
           </p>
         </div>
       </section>
@@ -96,13 +114,13 @@ export function LoginScreen() {
           <ThemeToggle />
         </div>
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.5 }}
+          transition={{ delay: 0.1, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           className="w-full max-w-sm"
         >
-          <h2 className="text-xl font-semibold tracking-tight">Sign in</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-xl font-semibold tracking-[-0.02em]">Sign in</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
             Use an operator or demo account. Demo accounts can explore everything but can&apos;t run operational
             actions.
           </p>
@@ -117,6 +135,7 @@ export function LoginScreen() {
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={isPending}
                 required
+                aria-invalid={isError || undefined}
                 className={INPUT}
               />
             </Field>
@@ -130,20 +149,17 @@ export function LoginScreen() {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isPending}
                 required
+                aria-invalid={isError || undefined}
                 className={INPUT}
               />
             </Field>
 
-            {isError && (
-              <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-sm text-destructive">
-                {error.message}
-              </p>
-            )}
+            {isError && <Notice tone="error">{error.message}</Notice>}
 
-            <Button type="submit" size="lg" className="group h-10 w-full" disabled={isPending}>
+            <Button type="submit" size="lg" className="group w-full" disabled={isPending}>
               {isPending ? (
                 <>
-                  <Loader2 className="animate-spin" /> Signing in...
+                  <Loader2 className="animate-spin" /> Signing in…
                 </>
               ) : (
                 <>
@@ -154,23 +170,33 @@ export function LoginScreen() {
           </form>
 
           {guestAvailable && (
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="mt-3 h-10 w-full"
-              disabled={guest.isPending}
-              onClick={() => {
-                setWantsOperatorSignIn(false);
-                guest.mutate();
-              }}
-            >
-              {guest.isPending ? <Loader2 className="animate-spin" /> : null}
-              Back to the public demo
-            </Button>
+            <>
+              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+                <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="w-full"
+                disabled={guest.isPending}
+                onClick={() => {
+                  setWantsOperatorSignIn(false);
+                  guest.mutate();
+                }}
+              >
+                {guest.isPending ? <Loader2 className="animate-spin" /> : null}
+                Back to the public demo
+              </Button>
+              {guest.isError && (
+                <Notice tone="error" className="mt-3">
+                  {guest.error.message}
+                </Notice>
+              )}
+            </>
           )}
 
-          <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-8 text-xs leading-relaxed text-muted-foreground">
             Your session is an HttpOnly cookie - this page never stores your password or a token.
           </p>
         </motion.div>
@@ -180,12 +206,12 @@ export function LoginScreen() {
 }
 
 const INPUT =
-  "h-10 w-full rounded-lg border border-input bg-surface px-3 text-sm outline-none transition-shadow focus:border-primary/50 focus:ring-3 focus:ring-primary/15 disabled:opacity-60";
+  "h-10 w-full rounded-lg border border-input bg-surface px-3 text-sm outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 focus-visible:outline-none disabled:opacity-60 aria-invalid:border-destructive/60";
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-medium">
+      <label htmlFor={htmlFor} className="text-[0.8125rem] font-medium">
         {label}
       </label>
       {children}

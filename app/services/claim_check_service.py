@@ -3,7 +3,7 @@
 Two callers: the risk review, through evidence_service (ch 17), and the
 eval harness, through the re-export in evals/scorers/claims.py (ch 18).
 This is the only copy. A change here is a scorer change: every eval run
-being compared must be re-scored (project rules, evaluation rules).
+being compared must be re-scored (CONTRIBUTING.md, evaluation rules).
 
 Matching numbers against a bag of known values is not enough. The live
 validation's "2 delayed POs out of 3" contained only small numbers that

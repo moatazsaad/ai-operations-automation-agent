@@ -1,40 +1,10 @@
 # Technical Study Guide — AI Operations Automation Agent
 
-A component-by-component guide to **this** codebase, written so you can
-explain it in an interview, rebuild it from scratch, debug it under pressure,
-and extend it without breaking anything.
+Start with the [15-lesson project walkthrough](../STUDY_GUIDE.md). Follow one item from the stock table to an approval, then practice explaining the design and the results out loud.
 
-Everything here describes code that actually exists in this repository. Where
-something is missing, weak, or a known trade-off, it is labelled as such
-rather than glossed over — those labels are often the most useful parts for an
-interview, because they are what a senior reviewer will probe.
+For line-by-line practice, open [Study.html](Study.html) in a browser from a local copy of this project. Choose **Line by line**, search for a file or function and select **Hide notes** to quiz yourself. This offline edition captures the working code on December 20, 2026. Later edits to the source files won't appear in the reader.
 
----
-
-## How to use this guide
-
-Each chapter follows the same shape:
-
-1. **Purpose** — the problem this component solves
-2. **Prerequisites** — what to know before reading
-3. **Concepts** — beginner → advanced, tailored to this stack
-4. **In this project** — how it is actually wired here
-5. **Code walkthrough** — the real files, with line-by-line reasoning
-6. **Communication** — how it talks to neighbouring components
-7. **Decisions & trade-offs** — what was chosen, what was rejected, and why
-8. **Security / testing / performance / deployment** notes
-9. **Exercises** — hands-on, verifiable
-10. **Interview questions with answers**
-11. **Checklist** — tick these off before moving on
-
-Read with the files open. Every chapter names exact paths; the point is to
-build a mental map of the repo, not to memorise prose.
-
-> **Convention:** `path/to/file.py` → a real file.
-> `function_name()` → a real function. If you can't find it, the guide is
-> stale — see [Maintaining this guide](#maintaining-this-guide).
-
----
+Use the chapters below when you want more detail on a component. Some chapters describe earlier versions. Check the [project log](../PROJECT_PROGRESS.md) for the latest local work and the [final comparison](../../evals/reports/final/README.md) for measured results.
 
 ## Study roadmap
 
@@ -53,7 +23,7 @@ pass: **~40–50 hours**. A focused "can explain it" pass: **~12–15 hours**
 
 | # | Chapter | Time | Why it's here |
 |---|---|---|---|
-| 2 | [The Database Layer](02-database-layer.md) | 3h | Everything else is a view over these six tables |
+| 2 | [The Database Layer](02-database-layer.md) | 3h | Six business tables and three review and audit tables |
 | 3 | [The Service Layer](03-service-layer.md) | 3h | Where the actual procurement rules live |
 | 4 | [Report Generation](04-report-generation.md) | 2h | The first "action" the system takes, not just a read |
 
@@ -84,11 +54,11 @@ pass: **~40–50 hours**. A focused "can explain it" pass: **~12–15 hours**
 
 | # | Chapter | Time | Why it's here |
 |---|---|---|---|
-| 13 | [Testing Strategy](13-testing.md) | 3h | 441 tests, a real test database, and what isn't covered |
+| 13 | [Testing Strategy](13-testing.md) | 3h | Fixtures, a real test database and coverage limits |
 | 14 | [Deployment & Operations](14-deployment-operations.md) | 3h | EC2, Nginx, systemd, CI, and a debugging runbook |
 | 15 | [Extending the System](15-extending.md) | 3h | Four end-to-end "add a feature" walkthroughs |
-| 17 | [Agentic Workflows: the Risk Review](17-agentic-workflows.md) | 4h | Multi-step risk review: deterministic detection, bounded LLM reasoning, human approval with exactly-once execution, audit |
-| 18 | [Evaluating the AI](18-evaluation.md) | 2h | Phase 3, **in progress**: tests vs evals, the eval harness, spending limits, the held-out split |
+| 17 | [Agentic Workflows: the Risk Review](17-agentic-workflows.md) | 4h | Multi-step risk review: deterministic detection, bounded LLM reasoning, competing approvals and execution limits, audit |
+| 18 | [Evaluating the AI](18-evaluation.md) | 2h | The evaluation harness, budgets and how to interpret the final results |
 
 ### Track G — Consolidation (4h)
 
@@ -108,7 +78,7 @@ pass: **~40–50 hours**. A focused "can explain it" pass: **~12–15 hours**
 Week 1   Mon: Ch 0–1    Tue: Ch 2      Wed: Ch 3–4
          Thu: Ch 5      Fri: Ch 6      Sat: Ch 7
 Week 2   Mon: Ch 8      Tue: Ch 9      Wed: Ch 10
-         Thu: Ch 11     Fri: Ch 12–13  Sat: Ch 14–15, 16
+         Thu: Ch 11     Fri: Ch 12–13  Sat: Ch 14–15, 17–18  Sun: Ch 16
 ```
 
 **Interview in 3 days**
@@ -116,7 +86,7 @@ Week 2   Mon: Ch 8      Tue: Ch 9      Wed: Ch 10
 ```
 Day 1   Ch 0, 7, 8, 9        (architecture + agent + MCP)
 Day 2   Ch 11, 2, 3          (security + data model)
-Day 3   Ch 14, appendix B, 16 (deployment + limitations + Q&A drill)
+Day 3   Ch 17–18, appendix B, 16 (deployment + limitations + Q&A drill)
 ```
 
 Chapter 16 doubles as a self-test. If you can answer its questions without
@@ -126,17 +96,7 @@ looking, you can hold the conversation.
 
 ## The one-paragraph version
 
-A FastAPI backend exposes procurement and operations data from PostgreSQL
-through two parallel paths: **deterministic REST endpoints** that a Next.js
-dashboard renders, and an **LLM agent** that answers natural-language
-questions by calling the same business logic through **MCP tools**. The agent
-cannot query the database directly — it can only call tools the MCP server
-exposes, which makes its capabilities an explicit, auditable list. Reports
-render to Markdown and PDF. Slack delivers them, gated behind a
-human-approval step. Authentication is a role-scoped HttpOnly JWT cookie, with
-a separate service credential for automation; the read-only `demo` role is
-enforced both at HTTP level and at the MCP tool-list level, so a prompt cannot
-talk its way into a write.
+The dashboard calls FastAPI for metrics. The assistant uses MCP tools to reach the same Python services. A risk review ranks problems, asks a read-only analyst to investigate the top few and stores validated proposals for an operator. Approving a saved action is separate from approving a Slack report upload. Demo users can explore the data and chat. In public demo mode they can also generate an operations report through its dedicated HTTP endpoint.
 
 ---
 
@@ -148,9 +108,10 @@ app/
 ├── security.py               auth, roles, hashing, JWT, rate limits
 ├── agent.py                  agent construction (full + read-only)
 ├── mcp_server.py             MCP tool definitions (the agent's capabilities)
+├── read_only_mcp.py          checks tool discovery and direct calls
 ├── routers/
 │   ├── auth.py               login / logout / session
-│   ├── metrics.py            7 read-only REST endpoints (incl. risk register)
+│   ├── metrics.py            8 read-only REST endpoints (incl. risk register)
 │   ├── risk_review.py        /api/risk-review/* (Phase 2)
 │   ├── risk_models.py        Pydantic models for risk + review responses
 │   └── reports.py            serves generated report files
@@ -184,7 +145,7 @@ frontend/src/
 ├── hooks/                    TanStack Query hooks (metrics + session)
 └── lib/                      API client, types, derived text, palette
 
-tests/                        292 tests against a real test database
+tests/                        tests using a disposable database and controlled model responses
 scripts/hash_password.py      generates PBKDF2 hashes for .env
 deploy/nginx.conf.example     reference reverse-proxy config
 .github/workflows/tests.yml      backend tests + frontend lint/build
@@ -194,24 +155,7 @@ deploy/nginx.conf.example     reference reverse-proxy config
 
 ## Running it locally
 
-Full instructions live in the root `README.md`. The short version:
-
-```bash
-# Backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env            # then fill in JWT_SECRET, AUTH_* , etc.
-python -m scripts.hash_password # paste result into AUTH_PASSWORD_HASH
-createdb ai_ops
-python -m app.database.init_db  # schema + synthetic seed data
-python -m uvicorn app.main:app --port 8000
-
-# Tests
-python -m pytest
-
-# Frontend
-cd frontend && npm install && npm run dev
-```
+Follow the [setup instructions](../../README.md#run-it-locally). They cover credentials, a disposable demo database, frontend setup and the separate test database. The small fixture in the lessons uses different data from the large demo. You can study either without running the setup scripts.
 
 > `COOKIE_SECURE=false` is required for local HTTP, or the browser will
 > refuse to send the session cookie. Never set it false in production.
@@ -220,9 +164,7 @@ cd frontend && npm install && npm run dev
 
 ## Maintaining this guide
 
-This documentation is treated as part of the codebase. project rules at the
-repo root requires it to be updated in the same change as any significant
-code or architectural change — not afterwards.
+Update this guide alongside significant changes to code or architecture. See the [contribution guide](../../CONTRIBUTING.md).
 
 If you read a chapter and the code disagrees with it, **the chapter is the
 bug**. Fix it, and note what drifted in

@@ -1,6 +1,6 @@
 # AI Procurement Control Tower progress
 
-Updated 2026-12-19. Use this log for current decisions and next steps. Treat older status notes as historical when they conflict with verified code.
+Updated 2026-12-20. Use this log for current decisions and next steps. The [archived November status report](https://github.com/moatazsaad/ai-operations-automation-agent/blob/bfa42d4dab062c0c1ad770c0725ae4115e2c8538/docs/PROJECT_STATUS.md) records earlier design decisions and test results.
 
 ## Working agreement
 
@@ -10,7 +10,7 @@ Updated 2026-12-19. Use this log for current decisions and next steps. Treat old
 - Focus on measurable reliability and a portfolio that demonstrates applied AI, solutions engineering and automation in procurement. Use synthetic public examples and keep employer information private.
 - Explain each step, its purpose, verification and interview implications. Update this log and wait for confirmation between steps. Obtain explicit approval before pushing, merging, deploying, spending evaluation credits or performing destructive operations.
 
-## Baseline
+## Historical baseline · December 2026
 
 At `1df21f59685869b00c7bebd009be88526bd31fb0`, the working tree was clean before this log. The prior inspection found six commits beyond GitHub main. Security, authentication, risk review, frontend redesign, guest demo and session cache fix are implemented. The last recorded backend result was 480 passes.
 
@@ -25,7 +25,7 @@ Stage 6 already shares fact and claim checks, generates escalation text from dat
 3. **Offline checks complete, 2026-12-17** — Added prompt disclosure protections and validated evidence checking. Live impact remains unmeasured.
 4. **Partial, 2026-12-19** — Reviewed 179 of 243 development attempts within the approved $0.10. See results below.
 5. **Complete** — [Targeted and final runs](../evals/reports/final/README.md) used $0.08656735. Both held-out uses are consumed for every suite.
-6. **Guest verification complete** — Production revision and privileged workflows remain unverified.
+6. **Guest verification complete** — The deployed revision and guest dashboard were verified on December 19. Privileged workflows were not exercised in production.
 7. **Documentation complete** — Release authorized. Check GitHub Actions for the release revision.
 8. **Complete** — See the [case study](CASE_STUDY.md), [captioned video](../assets/control-tower-demo.mp4) and [portfolio notes](PORTFOLIO.md).
 
@@ -89,4 +89,38 @@ Matched development records by case ID and repetition against the November runs 
 
 The user approved both runs, GitHub release and production deployment. The application at 7c5018a completed 56 targeted and 105 held-out attempts. The [final report](../evals/reports/final/README.md) records accuracy declines and zero successful attacks in 15 attempts. These results support continued human review.
 
-CI exposed a version mismatch between Agents 0.12.3 and OpenAI 2.54.0. Pinned OpenAI 2.28.0 to match the verified local and server environments. Dependency checks and all 545 local tests passed. The existing production checkout was 1df21f5. No frontend, schema or runtime package upgrade is needed for this release.
+CI exposed a version mismatch between Agents 0.12.3 and OpenAI 2.54.0. Pinned OpenAI 2.28.0 to match the verified local and server environments. Dependency checks and all 545 local tests passed. Production advanced from `1df21f5` to `0dbb91a`. The first browser check timed out after restart. Fresh guest sessions then loaded the dashboard, and all nine API reads succeeded. The frontend and database schema stayed unchanged.
+
+## Local reliability follow-up
+
+December 19, 2026.
+
+The published history now ends at `bfa42d4` after removal of one co-author trailer. It has the same files as the deployed release `0dbb91a`. The following work remains local.
+
+- Analyzed findings include labeled purchase order, supplier, delay, stock threshold and data gap details from the original snapshot. The model's answer is checked before these records are added. They cannot raise its evidence rating or count toward raw model evaluation results.
+- Replayed the two December analyst development runs using the existing required-fact matcher. The raw replies contained all required facts in 49/60 and 31/48 attempts. Including the snapshot lines yielded 60/60 and 48/48. These are repeated cases and measure only whether the text includes the expected facts. Contradictions and action errors can remain.
+- Blank chat replies now produce HTTP 502 without retrying a turn that could have already executed tools. Read-only MCP clients restrict discovery and direct invocation to 13 reviewed tools. Slack setup challenges now require a valid signed request.
+- All 565 backend tests passed on isolated PostgreSQL, including 20 new regression cases. No paid calls, held-out reuse, frontend edits or production deployment. The next model accuracy comparison requires fresh unseen cases.
+
+## Repository cleanup · 2026-12-19
+
+Removed six unused UI components and six obsolete README assets. The technical reference still uses the project overview image. The [contribution guide](../CONTRIBUTING.md) now holds the development instructions. The older status document remains available in Git history through the link above.
+
+All 565 backend tests passed, along with frontend lint, the production build and 18 mobile layout checks. Cleanup is local.
+
+
+## Documentation review · 2026-12-20
+
+The README and reference now use one setup path. A hostless PostgreSQL URL lost two slashes when the test harness changed the database name. The documented URL now includes a host. On an isolated PostgreSQL 16 server, the synthetic loader created 300 purchase orders, all 565 backend tests passed and the demo database still contained 300 orders afterward. This check used the installed development environment.
+
+## Study materials · 2026-12-20
+
+Added a [15-lesson project defense guide](STUDY_GUIDE.md) and an [offline code reader](learning/Study.html). The walkthrough follows Steel Brackets in the small fixture and separates the Git timeline from the suggested reading order. The reader is a snapshot of this local checkout. It embeds source and generated notes for 156 code and test files plus nine configuration files. It does not update when the code changes.
+
+Added 62 short comments across 22 files. Compared the working code against a copy taken before the annotations, including Python syntax trees. The executable statements stayed the same. The local test run passed 565 tests with disposable PostgreSQL 16. Frontend lint, build and all 18 mobile checks passed. Chromium checks verified every embedded source line, the 15 lessons, file and text search, navigation and the notes toggle. No live model evaluation or deployment was part of this work.
+
+## Pre-deployment check · 2026-12-24
+
+The local backend changes and redesigned dashboard are ready but not deployed. All 565 backend tests passed on disposable PostgreSQL 16 databases, along with frontend lint, the production build and the mobile layout checks at 360 and 390 pixels. No database migration, Python dependency or npm lockfile changes since `bfa42d4`.
+
+The public site returned HTTP 200 but serves a different frontend build. Deployment is blocked because SSH to the server times out from the development machine and the local AWS credentials are invalid. The changes are uncommitted, so the documented `git pull` deployment also needs an approved commit and push.

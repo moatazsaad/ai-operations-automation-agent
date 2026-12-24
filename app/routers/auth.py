@@ -102,6 +102,7 @@ def guest(request: Request, response: Response):
         logger.error("JWT_SECRET is not configured; guest sessions are unavailable")
         raise HTTPException(status_code=503, detail="Authentication is not configured")
 
+    # The server chooses the guest role. The browser cannot request extra permissions.
     principal = Principal(subject=GUEST_SUBJECT, role=ROLE_DEMO)
     _set_session_cookie(response, principal)
     return _session_for(principal)

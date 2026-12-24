@@ -26,7 +26,7 @@ Three guarantees live here:
    of running.
 
 What this module deliberately does not do: check roles. Services know
-nothing about HTTP or roles (project rules); the router enforces operator-only
+nothing about HTTP or roles (CONTRIBUTING.md); the router enforces operator-only
 access with require_operator. The actor and role passed in here are
 recorded, not trusted.
 
@@ -175,6 +175,7 @@ def _validate_escalation(risk, p: EscalateSupplierDelayParams, snapshot):
     if p.supplier_name not in risk["supplier_names"]:
         raise ProposalRejected("Supplier is not implicated in this risk")
     delayed = _delayed_pos(snapshot)
+    # If the model lists a PO twice, mention it only once in the draft.
     ids = sorted(set(p.purchase_order_ids))
     for po_id in ids:
         po = delayed.get(po_id)
@@ -241,6 +242,7 @@ def _validate_requisition(risk, p: RaiseReorderRequisitionParams, snapshot):
     ):
         raise ProposalRejected("Suggested supplier is not qualified for this item")
 
+    # Get the quantity from inventory even when the model supplied a number.
     quantity = risk_service.recommended_order_quantity(item)
     if quantity is None:
         # The quantity is always computed by code; with no safety stock
@@ -436,12 +438,14 @@ ACTION_CATALOG: dict[str, ActionSpec] = {
 
 def validate_proposal(risk: dict, proposal: ProposedAction, snapshot: dict) -> ValidatedAction:
     """Turn an untrusted proposal into a ValidatedAction, or raise ProposalRejected."""
+    # Look up the rules for this action before accepting any of its fields.
     spec = ACTION_CATALOG.get(proposal.action_type)
     if spec is None:
         raise ProposalRejected("Unknown action type")
     if risk["risk_type"] not in spec.applies_to:
         raise ProposalRejected(f"{proposal.action_type} does not apply to {risk['risk_type']} risks")
     raw = dict(proposal.params)
+    # Remove fields like the email body that only the application may write.
     dropped = sorted(key for key in spec.derived if key in raw)
     for key in dropped:
         del raw[key]
@@ -654,6 +658,7 @@ def approve_action(
     """Approve and execute. Raises ActionNotFound or ActionConflict; any
     execution failure is recorded on the action (status 'failed') rather
     than raised, because the approval itself succeeded."""
+    # Only the request that changes proposed to approved gets to run the action.
     action = _decide(action_id, "approved", "action_approved", actor, actor_role, note)
 
     try:
@@ -672,6 +677,7 @@ def _execute(action: dict, actor: str, notifier, snapshot_loader) -> dict:
     snapshot = snapshot_loader()
     risks = {risk["risk_key"]: risk for risk in risk_service.detect_risks(snapshot)}
     risk = risks.get(action["risk_key"])
+    # A delivery since the review may have removed the reason to act.
     if risk is None:
         raise ExecutionError("Stale: the risk this action addressed is no longer present")
 
@@ -689,6 +695,7 @@ def _execute(action: dict, actor: str, notifier, snapshot_loader) -> dict:
         raise ExecutionError(f"Stale: {exc}") from None
 
     params = {**validated.params, **{k: stored[k] for k in spec.derived if k in stored}}
+    # Only now can the selected handler create a document, flag or notification.
     outcome = spec.execute(action["id"], params, risk, actor, notifier)
     if validated.corrections:
         outcome["corrections_at_execution"] = validated.corrections

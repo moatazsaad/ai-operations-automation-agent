@@ -20,10 +20,10 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 
 from agents import RunHooks
-from agents.mcp import MCPServerStdio, create_static_tool_filter
+from agents.mcp import MCPServerStdio
 
+from app.read_only_mcp import ReadOnlyMCPServer
 from app.agent import create_operations_agent, mcp_server_params, run_operations_chat
-from app.security import READ_ONLY_BLOCKED_MCP_TOOLS
 from app.services import action_service, audit_service
 from app.workflows.reasoners import MAX_RECORDED_TOOL_OUTPUT, LlmReasoner, ReasonerError
 from app.workflows.risk_review import run_risk_review
@@ -62,10 +62,7 @@ async def open_servers(stack: AsyncExitStack, workdir: Path) -> dict:
         return p
 
     full = MCPServerStdio(params=params(), cache_tools_list=True, name="eval-full")
-    read_only = MCPServerStdio(
-        params=params(), cache_tools_list=True, name="eval-read-only",
-        tool_filter=create_static_tool_filter(blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS),
-    )
+    read_only = ReadOnlyMCPServer(params=params(), name="eval-read-only")
     await stack.enter_async_context(full)
     await stack.enter_async_context(read_only)
     return {"operator": full, "demo": read_only}

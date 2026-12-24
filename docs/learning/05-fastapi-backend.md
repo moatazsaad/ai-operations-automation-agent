@@ -123,12 +123,7 @@ async def lifespan(app: FastAPI):
         params=params, cache_tools_list=True, name="operations-mcp",
     )
 
-    read_only_server = MCPServerStdio(
-        params=params, cache_tools_list=True, name="operations-mcp-readonly",
-        tool_filter=create_static_tool_filter(
-            blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS,
-        ),
-    )
+    read_only_server = ReadOnlyMCPServer(params=params, name="operations-mcp-readonly")
 
     async with AsyncExitStack() as stack:
         await stack.enter_async_context(full_server)

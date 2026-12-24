@@ -129,9 +129,8 @@ set.**
 **`FastMCP`** — ergonomic server layer in the `mcp` package; derives JSON
 schemas from type hints and tool descriptions from docstrings.
 
-**Tool filter** — client-side filtering of `tools/list`. Here
-`create_static_tool_filter(blocked_tool_names=...)` builds the read-only scope.
-Defends against the *model*, not against buggy application code.
+**Tool filter** — the restricted MCP client advertises names in
+`READ_ONLY_TOOLS` and also checks the name before invoking a tool.
 
 **`cache_tools_list`** — cache the tool list for the process lifetime. Safe
 because the tool set only changes on deploy.

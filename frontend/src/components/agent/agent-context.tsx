@@ -1,10 +1,10 @@
-// Conversation state for the AI Operations Agent, shared so any section can
-// hand the agent a question ("Ask the agent" on a briefing line) and the
-// console shows it.
+// Conversation state for the AI Operations Agent, shared so any view can
+// hand the agent a question ("Ask" on a briefing line or a risk) and the
+// agent panel shows it.
 //
 // The backend is single-turn: POST /run-agent answers each prompt on its own
 // and keeps no history. The thread is a client-side log of those
-// independent exchanges, and the console says so - it never sends earlier
+// independent exchanges, and the panel says so - it never sends earlier
 // turns back as if the agent remembered them.
 "use client";
 
@@ -24,15 +24,25 @@ export interface AgentExchange {
 interface AgentContextValue {
   thread: AgentExchange[];
   isPending: boolean;
+  /** Ask a question. `reveal` opens the agent panel so the answer is seen. */
   ask: (prompt: string, options?: { reveal?: boolean }) => void;
   retry: (id: number) => void;
   clear: () => void;
+  /** Whether the agent panel is showing. */
+  open: boolean;
+  /** Open the panel; `focus` puts the cursor in the composer. */
+  openAgent: (options?: { focus?: boolean }) => void;
+  closeAgent: () => void;
+  /** Bumped when the composer should take focus. */
+  focusRequest: number;
 }
 
 const AgentContext = createContext<AgentContextValue | null>(null);
 
 export function AgentProvider({ children }: { children: React.ReactNode }) {
   const [thread, setThread] = useState<AgentExchange[]>([]);
+  const [open, setOpen] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
   const nextId = useRef(1);
   const { mutateAsync, isPending } = useAskAgent();
 
@@ -74,9 +84,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
       if (!prompt || isPending) return;
       const id = nextId.current++;
       setThread((t) => [...t, { id, prompt, status: "pending", startedAt: Date.now() }]);
-      if (options?.reveal) {
-        document.getElementById("agent")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+      if (options?.reveal) setOpen(true);
       void run(id, prompt);
     },
     [isPending, run]
@@ -99,7 +107,17 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
     if (!isPending) setThread([]);
   }, [isPending]);
 
-  const value = useMemo(() => ({ thread, isPending, ask, retry, clear }), [thread, isPending, ask, retry, clear]);
+  const openAgent = useCallback((options?: { focus?: boolean }) => {
+    setOpen(true);
+    if (options?.focus) setFocusRequest((n) => n + 1);
+  }, []);
+
+  const closeAgent = useCallback(() => setOpen(false), []);
+
+  const value = useMemo(
+    () => ({ thread, isPending, ask, retry, clear, open, openAgent, closeAgent, focusRequest }),
+    [thread, isPending, ask, retry, clear, open, openAgent, closeAgent, focusRequest]
+  );
   return <AgentContext.Provider value={value}>{children}</AgentContext.Provider>;
 }
 

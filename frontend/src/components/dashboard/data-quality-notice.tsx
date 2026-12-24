@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { AlertTriangle, ChevronDown } from "lucide-react";
 import type { DataQualityIssue } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const LABELS: Record<DataQualityIssue["issue"], string> = {
   missing_safety_stock: "No safety stock",
@@ -18,25 +19,24 @@ export function DataQualityNotice({ issues }: { issues: DataQualityIssue[] }) {
   if (issues.length === 0) return null;
 
   return (
-    <div role="note" className="rounded-xl border border-sev-medium/35 bg-sev-medium/8 text-sm">
+    <div role="note" className="rounded-lg border border-sev-medium/45 bg-sev-medium/10 text-sm">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="flex w-full items-center gap-3 px-4 py-3 text-left"
       >
-        <AlertTriangle className="size-4 shrink-0 text-sev-medium" />
+        <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-sev-medium-ink" />
         <span className="min-w-0 flex-1 font-medium">
-          {issues.length} data gap{issues.length === 1 ? "" : "s"} - some figures below are incomplete
+          {issues.length} data gap{issues.length === 1 ? "" : "s"} - some figures are incomplete
         </span>
-        <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <ul className="space-y-1 border-t border-sev-medium/25 px-4 py-3 pl-11">
+        <ul className="space-y-1 border-t border-sev-medium/30 px-4 py-3 pl-11">
           {issues.map((issue) => (
             <li key={`${issue.issue}:${issue.reference}`} className="break-words text-muted-foreground">
-              <span className="font-medium text-foreground">{LABELS[issue.issue]}:</span> {issue.reference} -{" "}
-              {issue.impact}
+              <span className="font-medium text-foreground">{LABELS[issue.issue]}:</span> {issue.reference} - {issue.impact}
             </li>
           ))}
         </ul>

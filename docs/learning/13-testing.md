@@ -451,7 +451,7 @@ Being able to state this precisely is more valuable than the coverage number.
 |---|---|---|---|
 | **Agent tool selection** | none | Needs live LLM calls: slow, costly, non-deterministic | **1 — highest** |
 | Risk analyst prompt quality | not in pytest — 19 live reviews read by hand (ch 17 §4.8); `scripts/live_risk_review.py` reproduces one but scores nothing | Live calls cost money and aren't deterministic | **1 — with the eval harness** (appendix B 6.10) |
-| Slack event handler | routing, gate, dedupe, agent scope (8 tests) | `url_verification`, `bot_message` filter, error branch still untested | low |
+| Slack event handler | routing, gate, dedupe, agent scope (8 tests) | `bot_message` filter, error branch still untested | low |
 | Report generation | none | Writes to real `reports/` with a `datetime.now()` name | 3 |
 | Frontend behaviour | none (lint + build only) | No test runner configured | 4 |
 | MCP transport / `tools/list` | 2 tests start the real subprocess: `DATABASE_URL` passed through, filtered `tools/list` = the 13 read tools, one tool call | The full-scope connection isn't started in a test | low |
@@ -502,7 +502,7 @@ run and asserts on the connection *object* it chose, so it tests the wiring
 rather than the flag. Reverting the fix makes two tests fail; chapter 10
 exercise 6 asks you to try it.
 
-What it still doesn't cover: `url_verification`, the `bot_message` filter, and
+What it still doesn't cover: the `bot_message` filter, and
 the error branch.
 
 ---

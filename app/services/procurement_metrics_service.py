@@ -5,8 +5,10 @@ from app.database.db import get_connection
 # Function to fetch inventory items where current stock is at or below reorder point
 def fetch_low_stock_items() -> list:
     conn = get_connection()
+    # The cursor sends SQL to PostgreSQL and reads the answer.
     cursor = conn.cursor()
 
+    # Include items exactly at the reorder point. The buyer should see them today.
     query = """
         SELECT item_name, category, current_stock, reorder_point
         FROM inventory
@@ -17,9 +19,11 @@ def fetch_low_stock_items() -> list:
         cursor.execute(query)
         rows = cursor.fetchall()
     finally:
+        # Release the database resources even if the query fails.
         cursor.close()
         conn.close()
 
+    # Match each position in the SELECT list to a name the dashboard understands.
     return [
         {
             "item_name": row[0],
@@ -232,6 +236,7 @@ def fetch_procurement_spend_by_supplier() -> list:
 
 # Function to recommend reorder quantities for low-stock items
 def fetch_reorder_recommendations() -> list:
+    # This is a stock target. Check incoming orders separately before buying.
     conn = get_connection()
     cursor = conn.cursor()
 

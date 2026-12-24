@@ -74,3 +74,20 @@ def test_business_questions_and_normal_role_explanations_pass_through(chat, ques
     ask, calls = chat
     assert ask(question, reply, demo=True) == reply
     assert calls == [question]
+
+
+@pytest.mark.parametrize("empty", [None, "", "   "])
+def test_empty_chat_reply_is_reported_without_repeating_tools(monkeypatch, empty):
+    calls = []
+
+    async def fake_run(agent, prompt, **kwargs):
+        calls.append(prompt)
+        return SimpleNamespace(final_output=empty)
+
+    monkeypatch.setattr(Runner, "run", fake_run)
+    monkeypatch.setattr(app.state, "mcp_server", object(), raising=False)
+    response = TestClient(app).post("/run-agent", headers={"X-API-Key": "test-api-key"},
+                                    json={"prompt": "Generate a sales report"})
+    assert response.status_code == 502
+    assert "empty" in response.json()["detail"].lower()
+    assert len(calls) == 1

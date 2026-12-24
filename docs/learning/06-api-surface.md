@@ -256,14 +256,9 @@ payload types are handled:
 2. `event_callback` with `app_mention` → the command handler
 3. anything else → `{"ok": true}`
 
-Always returns `200 {"ok": true}` on success, even for ignored events —
-required, because Slack retries non-2xx.
-
-> **Ordering finding:** the `url_verification` branch is handled **before**
-> signature verification, so that one payload type is processed unsigned. It
-> only echoes a caller-supplied value, so the impact is limited to being an
-> unauthenticated echo endpoint — but verifying first would be stricter.
-> Chapter 10 and appendix B.
+The handler checks the signature on the raw bytes before parsing JSON or
+echoing the setup challenge. Invalid signatures receive 403. A signed request
+with a malformed challenge receives 400. Ignored callbacks receive 200.
 
 Full flow, including the approval gate, in [chapter 10](10-slack-and-hitl.md).
 
@@ -576,7 +571,7 @@ just that the process is up. And retry or graceful degradation on `/run-agent`
 - [ ] I can name the three places each data shape is declared
 - [ ] I can predict what breaks when the Pydantic model drifts from `types.ts`
 - [ ] I know `limit` on `top-delayed-suppliers` is unbounded and the one-line fix
-- [ ] I know why `/slack/events` is unthrottled and `url_verification` is unsigned
+- [ ] I know why `/slack/events` is unthrottled and how `url_verification` is authenticated
 - [ ] I can list what the tests do and don't cover here
 
 **Next:** [Chapter 7 — AI Agent Architecture](07-ai-agent-architecture.md)

@@ -99,6 +99,7 @@ class TopDelayedSupplier(BaseModel):
 @router.get("/low-stock-items", response_model=list[LowStockItem])
 @limiter.limit(METRICS_READ_LIMIT)
 def get_low_stock_items(request: Request):
+    # The same service also answers the low-stock question in chat.
     return fetch_low_stock_items()
 
 
@@ -138,6 +139,7 @@ def get_top_delayed_suppliers(request: Request, limit: int = 5):
 @router.get("/risk-register", response_model=list[Risk])
 @limiter.limit(METRICS_READ_LIMIT)
 def get_risk_register(request: Request):
+    # Opening the register only runs the rules. Starting a review is a separate request.
     return build_risk_register()
 
 

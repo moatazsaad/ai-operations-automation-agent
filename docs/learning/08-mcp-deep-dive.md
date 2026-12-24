@@ -143,29 +143,12 @@ until restart. Not applicable here.
 This is the heart of the chapter.
 
 ```python
-read_only_server = MCPServerStdio(
-    params=params,
-    cache_tools_list=True,
-    name="operations-mcp-readonly",
-    tool_filter=create_static_tool_filter(
-        blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS,
-    ),
-)
+read_only_server = ReadOnlyMCPServer(params=params, name="operations-mcp-readonly")
 ```
 
-with, from `app/security.py`:
-
-```python
-READ_ONLY_BLOCKED_MCP_TOOLS = [
-    "generate_operations_report",
-    "generate_sales_report",
-    "draft_sales_report_email",
-]
-```
-
-Both connections run the **identical server module** with the **identical
-params**. The only difference is a client-side filter applied to the
-`tools/list` result. So:
+Both connections launch the same server. The restricted client in
+`app/read_only_mcp.py` passes `allowed_tool_names` to the SDK for discovery
+and checks the same set before forwarding any direct call.
 
 ```
                        app/mcp_server.py (16 tools)
@@ -409,27 +392,11 @@ Cost: a second subprocess and its memory, plus a new write tool must be added
 to `READ_ONLY_BLOCKED_MCP_TOOLS`. The drift test in
 `tests/test_security_primitives.py` covers that second risk.
 
-### Blocklist versus allowlist
+### Tool permissions
 
-```python
-blocked_tool_names=READ_ONLY_BLOCKED_MCP_TOOLS
-```
-
-This is a **blocklist** — a new tool is available to demo users by default.
-`allowed_tool_names` would be fail-safe: a new tool is denied until
-explicitly permitted.
-
-For a capability filter, an allowlist is the safer default, and this is a
-legitimate criticism of the current design. What mitigates it:
-
-- The drift test fails if the block list and the known write tools diverge.
-- All sixteen current tools are classified, and reads genuinely outnumber
-  writes 11:3, so the blocklist is shorter and clearer today.
-
-If you were hardening this, switching to `allowed_tool_names` with the ten
-read tools enumerated would be the move — and the test would then assert that
-no write tool appears in the allowlist. Worth saying in an interview; it
-signals you know blocklists fail open.
+The read-only client only exposes the 13 names in `READ_ONLY_TOOLS`.
+New tools are unavailable until explicitly reviewed. The separate write
+inventory supports drift tests. Direct calls also check the allowlist.
 
 ### stdio versus HTTP/SSE transport
 
@@ -521,9 +488,7 @@ assert len(tools) == 16
 ```
 
 So a new tool must be explicitly classified as read (`READ_TOOLS` in that
-file) or write (`READ_ONLY_BLOCKED_MCP_TOOLS`) before the suite passes — which
-is the practical answer to the blocklist's fail-open weakness until it
-becomes an allowlist. The same file checks that both risk tools carry a
+file) or write (`READ_ONLY_BLOCKED_MCP_TOOLS`) before the suite passes. The same file checks that both risk tools carry a
 description, and exercises `get_item_supply_chain` on an item with an
 alternative supplier, a healthy item, a stockout with no history, and
 unknown or hostile input.
@@ -594,10 +559,8 @@ subprocesses' memory is the one cost worth weighing on a small instance.
    `@pytest.mark.asyncio` (you'll need `pytest-asyncio`) or `asyncio.run`.
    This closes the gap in §8.
 
-5. **Switch to an allowlist.** Replace `blocked_tool_names` with
-   `allowed_tool_names` listing the thirteen read tools, and update the drift test
-   to assert no write tool is in the allowlist. Verify the demo agent still
-   works. Argue which version you'd ship.
+5. **Verify the allowlist.** Check that a new tool is absent from the
+   restricted client and direct invocation fails before contacting MCP.
 
 6. **Add a tool, scoped correctly.** Expose
    `fetch_inventory_value_by_category` (chapter 3 exercise 1) as an MCP tool
@@ -637,25 +600,14 @@ scoping property is what justifies the machinery.
 
 **Q: Is the tool filter a real security boundary?**
 
-A: Partially, and I'd be precise about the limits. It's applied client-side to
-the `tools/list` result, so it defends completely against the *model* — no
-prompt can reach a tool the model was never shown. It does **not** defend
-against a bug in my own code: if someone passed `read_only=False` for a demo
-principal, the full connection would be used. That's exactly why the
-restriction is enforced twice — `require_operator` on the HTTP endpoints and
-the tool filter at the MCP layer. Two layers with different failure modes. A
-genuinely server-enforced version would start a second MCP process with a
-read-only flag so the tools were never registered at all.
+A: The read-only client checks discovery and invocation. The API must still
+select the restricted connection for guests. Both subprocesses register the
+same tools, so a separate server with only read tools would add isolation.
 
-**Q: You used a blocklist. Why is that a criticism?**
+**Q: What happens to a new tool?**
 
-A: Because blocklists fail open. A new tool is available to demo users by
-default unless someone remembers to add it to
-`READ_ONLY_BLOCKED_MCP_TOOLS`. An allowlist fails safe — a new tool is denied
-until explicitly permitted. I have a drift test that asserts the block list
-exactly equals the set of known write tools, so forgetting breaks the build,
-but the test is a compensating control rather than a fix. If I were hardening
-this I'd switch to `allowed_tool_names` with the thirteen read tools enumerated.
+A: It stays unavailable on the restricted client until its name is explicitly
+allowed. Tests check that the actual read tool inventory matches expectations.
 
 **Q: Why stdio rather than HTTP?**
 

@@ -1,90 +1,10 @@
 # Technical reference
 
-> The detailed reference for setup, endpoints, environment variables,
-> deployment and operations. The project overview is the root
-> [`README.md`](../README.md).
+[Local setup](../README.md#run-it-locally) · [Live demo](https://aiops.moatazai.com) · [Dashboard walkthrough](../assets/control-tower-demo.mp4) · [Evaluation](../evals/reports/final/README.md)
 
-![Project Overview](../assets/project_overview.png)
+Use this reference to configure the API, check permissions and run the application. The [project log](PROJECT_PROGRESS.md) distinguishes the deployed release from changes that have only been tested locally.
 
-**Demo video:** https://youtu.be/kknPR9j0y3s
-**Live Application:** https://aiops.moatazai.com  
-
-AI-powered procurement and operations control tower that lets managers ask business questions in plain English and receive KPI, supplier, inventory, spend, risk, and reporting insights from operational data.
-
-The platform combines **FastAPI**, **PostgreSQL**, **Next.js**, **MCP tools**, **LLM agent orchestration**, **Slack workflows**, scheduled reporting, and a production-style AWS deployment with **Nginx**, **HTTPS**, and secured internal ports.
-
----
-
-## Project Summary
-
-This project started as an AI sales KPI reporting agent and evolved into a procurement and operations intelligence platform.
-
-It helps managers answer questions such as:
-
-- Which purchase orders are delayed?
-- Which suppliers have the worst delivery performance?
-- Which inventory items need reorder?
-- Where is procurement spend concentrated?
-- What operational risks should be prioritized this week?
-- Can I generate a weekly executive operations report?
-
-Instead of manually checking spreadsheets, dashboards, or ERP screens, users can interact with the system through a web dashboard, API endpoints, Slack workflows, and natural-language AI prompts.
-
----
-
-## Live Production-Style Deployment
-
-The application is deployed on AWS EC2 and available at:
-
-```text
-https://aiops.moatazai.com
-```
-
-Production-style deployment work completed:
-
-- Deployed FastAPI backend and a Next.js frontend (static export) on AWS EC2
-- Configured a `systemd` service so FastAPI restarts after crashes or EC2 reboot
-- Added Nginx reverse proxy so users access the app through a standard web URL
-- Attached an Elastic IP for a stable public server address
-- Connected Cloudflare DNS using `aiops.moatazai.com`
-- Enabled HTTPS/SSL for secure browser access
-- Closed direct public access to the internal app port `8000`
-- Kept traffic routed through Nginx as the public entry point
-
-Production flow:
-
-```text
-User
-  ↓
-https://aiops.moatazai.com
-  ↓
-Cloudflare DNS
-  ↓
-AWS Elastic IP
-  ↓
-Nginx reverse proxy
-  ↓
-Next.js static frontend (Nginx serves it directly)  +  FastAPI backend on localhost:8000
-  ↓
-PostgreSQL database on localhost:5432
-```
-
----
-
-# Business Problem
-
-In a real enterprise, this system can sit on top of ERP/MRP systems such as SAP, Oracle, Coupa, or Microsoft Dynamics.
-
-The AI layer does not replace ERP systems. It adds an intelligence and automation layer that helps business users:
-
-- Detect procurement risks faster
-- Identify low-stock inventory items
-- Track delayed supplier deliveries
-- Generate weekly executive reports
-- Ask operational questions without writing SQL
-- Turn raw operational data into recommended actions
-
----
+![Project overview](../assets/project_overview.png)
 
 ## Key Features
 
@@ -99,7 +19,7 @@ Which suppliers have the worst delays?
 Generate weekly operations report.
 ```
 
-The FastAPI backend receives the prompt, routes it to the LLM agent, calls the correct tool or service, queries PostgreSQL, and returns a business-ready response.
+FastAPI passes the question to the agent. The agent chooses from the tools available to the caller. Check the response against the dashboard, especially when it contains dates, quantities or comparisons.
 
 ---
 
@@ -151,18 +71,7 @@ Dashboard sections include:
 
 ### Slack Integration
 
-The project includes Slack workflow support for operations reporting.
-
-Slack capabilities include:
-
-- Slack bot integration
-- Scheduled weekly report delivery
-- Report file uploads
-- Slack signing secret verification
-- Approval-ready workflow structure
-- Notification workflow for generated reports
-
-This allows managers to receive reports and operational updates directly inside Slack.
+Slack verifies requests using a signing secret and timestamp. The agent answers mentions through a read-only MCP connection. For an on-demand report, the app generates the files and waits for the original requester to reply `approve` before uploading the PDF. Pending approvals live in memory and expire on restart. Scheduled reports use a separate script.
 
 ---
 
@@ -182,8 +91,8 @@ A multi-step workflow on its own dashboard section and API
    draft, purchase requisition, **alternative supplier recommendation**,
    supplier review flag, Slack notification. The system validates every
    proposal against the risk and current data, computes quantities itself,
-   and only accepts an alternative supplier that has delivered the item on
-   time before.
+   and checks alternative suppliers against delivery history, open delays
+   for the item and the minimum on-time rate.
 4. **Human approval.** The operator approves or rejects each action. An
    approval executes **exactly once**; a repeat gets `409`. Execution
    re-checks current data first, and produces documents and Slack messages
@@ -200,61 +109,18 @@ nothing. Full design: [`docs/learning/17-agentic-workflows.md`](learning/17-agen
 
 ### Report Generation
 
-The system generates executive-ready reports in:
-
-```text
-Markdown
-PDF
-```
-
-Reports include:
-
-- Inventory risks
-- Low-stock items
-- Delayed purchase orders
-- Supplier performance
-- Procurement spend
-- Recommended actions
-
----
+The weekly operations report covers inventory, late orders, supplier performance, spend and recommended actions. The application creates both Markdown and PDF files from the same data.
 
 ## Architecture
 
-```text
-Next.js Frontend
-        ↓
-FastAPI Backend
-        ↓
-LLM Agent / MCP Tools
-        ↓
-Python Service Layer
-        ↓
-PostgreSQL Database
-        ↓
-Markdown / PDF Reports
-        ↓
-Slack Notifications
-```
-
-The frontend uses read-only endpoints under `/api/metrics/*` (`app/routers/metrics.py`) instead of calling the service layer directly.
-
-Deployment architecture:
+Dashboard metrics and chat use different paths to the same service functions.
 
 ```text
-Cloudflare DNS
-  ↓
-AWS Elastic IP
-  ↓
-Nginx :80/:443
-  ↓
-Next.js static files (served directly by Nginx)  +  FastAPI :8000
-  ↓
-PostgreSQL :5432
+Next.js → FastAPI /api/metrics/* → Python services → PostgreSQL
+Next.js → FastAPI /run-agent → agent → MCP tools → Python services → PostgreSQL
 ```
 
----
-
-# Infrastructure and DevOps
+The dashboard can load metrics without a model call. When you ask a question, the agent selects tools and writes an answer. The [evaluation report](../evals/reports/final/README.md) shows where its answers missed facts or used the wrong tools.
 
 ## AWS EC2 Deployment
 
@@ -339,13 +205,9 @@ Port `8000` is not exposed publicly.
 
 ## Authentication and Authorization
 
-The dashboard is a Next.js **static export**, which means it has nowhere to
-keep a secret - anything handed to the browser ships inside the public
-JavaScript bundle. So the browser is never given a credential to store.
-Instead, logging in sets a short-lived signed JWT in an **HttpOnly** cookie:
-the browser attaches it automatically, and JavaScript can never read it.
+Nginx serves a static Next.js export. The frontend bundle contains no service key. When a user signs in, FastAPI sets a signed session token in an `HttpOnly` cookie. The browser sends the cookie automatically.
 
-Implementation lives in `app/security.py` and `app/routers/auth.py`.
+See [session and authorization helpers](../app/security.py) and [authentication routes](../app/routers/auth.py).
 
 ### Trust tiers
 
@@ -353,25 +215,15 @@ Implementation lives in `app/security.py` and `app/routers/auth.py`.
 |---|---|---|
 | Service / automation (cron, scripts) | `X-API-Key: $APP_API_KEY` | Operator-level. A true server-side-only secret. |
 | Operator | Session cookie, `role=operator` | Full access, including report generation. |
-| Demo | Session cookie, `role=demo` | Read-only: metrics, existing reports, and agent questions. |
-| Guest (`PUBLIC_DEMO=true` only) | Session cookie from `POST /auth/guest`, `role=demo` | The demo role, without a password, plus generating the operations report. |
-| Anonymous | none | Only `GET /`, `POST /auth/login`, and `POST /auth/guest` when `PUBLIC_DEMO=true`. |
-
-Everything else - all of `/api/metrics/*`, `/run-agent`,
-`/generate-operations-report`, `/generate-report`, and `/reports/{filename}` -
-requires authentication.
+| Demo account | Session cookie, `role=demo` | Metrics, existing reports, chat and review history. May generate the operations report when `PUBLIC_DEMO=true`. |
+| Guest | Passwordless demo session from `POST /auth/guest` | Available only with `PUBLIC_DEMO=true`. Same access as a demo account in that mode. |
+| Signed out | No session | Health check, sign-in and session status. Guest sign-in depends on public demo mode. |
 
 ### What "read-only" actually enforces
 
-The demo role is blocked in two independent places, so a prompt can't talk
-its way past it:
+The HTTP API restricts sales report generation, starting reviews and deciding actions to operators. The public demo makes a specific exception for the weekly operations report through `POST /generate-operations-report`.
 
-1. **HTTP layer** - `require_operator` rejects report-generation endpoints
-   with `403`.
-2. **MCP layer** - demo sessions get a *separate MCP connection* whose tool
-   list excludes every write tool (`generate_operations_report`,
-   `generate_sales_report`, `draft_sales_report_email`). The agent cannot
-   call a tool it was never shown.
+The demo chat, Slack agent and risk analyst use a separate MCP connection. The [read-only client](../app/read_only_mcp.py) restricts discovery and invocation to the same 13 query tools. The operations report button calls the HTTP endpoint separately.
 
 ### Hardening details
 
@@ -422,127 +274,26 @@ This helps monitor application health and server usage.
 
 ---
 
-# Tech Stack
+## Runtime components
 
-- **Languages:** Python, SQL
-- **Backend:** FastAPI, Pydantic
-- **Database:** PostgreSQL, psycopg2
-- **AI/Agents:** LLM agents, MCP tools, LiteLLM, Hugging Face inference router (`gpt-oss-20b`)
-- **Frontend:** Next.js, TypeScript, Tailwind CSS, shadcn/ui, Recharts, TanStack Query, Framer Motion
-- **Auth/Security:** JWT session cookies (HttpOnly), PBKDF2 password hashing, role-based authorization, slowapi rate limiting
-- **Reports:** ReportLab, Markdown, PDF
-- **Automation:** Scheduled jobs, Slack SDK
-- **Testing/CI:** pytest, GitHub Actions
-- **Deployment:** AWS EC2, Ubuntu, systemd, Nginx
-- **Networking/Security:** Elastic IP, Cloudflare DNS, HTTPS/SSL, secured internal ports
+FastAPI and Pydantic handle requests. The service layer uses psycopg2 for PostgreSQL queries. The OpenAI Agents SDK calls the [MCP tools](#mcp-tools) and uses LiteLLM to reach the model provider. Next.js renders the dashboard with TanStack Query and Recharts. ReportLab creates PDFs, and the Slack SDK handles uploads and notifications.
 
----
+## Project structure
 
-# MCP Tool Architecture
+| Path | Responsibility |
+|---|---|
+| [app/main.py](../app/main.py) and [routers](../app/routers/) | FastAPI endpoints, authentication and Slack events |
+| [app/agent.py](../app/agent.py) and [MCP tools](../app/mcp_server.py) | Chat and tool selection |
+| [app/services/](../app/services/) | Database queries, business rules, validation, reporting and audit records |
+| [app/workflows/](../app/workflows/) | Risk review orchestration and model calls |
+| [app/database/](../app/database/) | PostgreSQL schema, migrations and synthetic data |
+| [frontend/](../frontend/) | Next.js dashboard |
+| [procurement-mcp/](../procurement-mcp/) | Standalone server for sample data and CSV exports |
+| [tests/](../tests/) and [evals/](../evals/) | Automated tests and model evaluation |
 
-The AI agent uses MCP tools such as:
+## Database tables
 
-```text
-get_total_revenue
-get_top_customers
-get_total_orders
-get_average_order_value
-get_low_stock_items
-get_delayed_purchase_orders
-get_supplier_performance
-get_procurement_spend_by_supplier
-get_reorder_recommendations
-generate_sales_report
-generate_operations_report
-```
-
-MCP was used instead of simple decorated functions to create a cleaner separation between the agent and business tools.
-
-Benefits include:
-
-* Reusable tools
-* Better modularity
-* Easier debugging
-* More scalable architecture
-* Better enterprise-style design
-
----
-
-# Project Structure
-
-```text
-app/
-├── agent.py                  # agent construction (full + read-only variants)
-├── main.py
-├── mcp_server.py
-├── security.py               # auth, roles, password hashing, rate limits
-├── run_agent.py
-├── run_weekly_report.py
-├── run_weekly_operations_report.py
-│
-├── routers/
-│   ├── auth.py               # login / logout / session
-│   ├── metrics.py            # read-only REST endpoints for the frontend
-│   └── reports.py            # serves generated report files
-│
-├── database/
-│   ├── db.py
-│   ├── schema.sql            # table definitions
-│   ├── seed.sql              # synthetic demo data
-│   └── init_db.py            # applies both, for fresh setup
-│
-├── services/
-│   ├── metrics_service.py
-│   ├── procurement_metrics_service.py
-│   ├── report_service.py
-│   ├── operations_report_service.py
-│   ├── email_service.py
-│   └── slack_service.py
-│
-frontend/                     # Next.js dashboard (live at aiops.moatazai.com)
-├── src/
-│   ├── app/                  # page, layout, providers
-│   ├── components/auth/      # login screen, auth gate, session bar
-│   ├── components/agent/     # agent console, its context, the hero
-│   ├── components/dashboard/ # KPI panel, briefing, charts, tables, report
-│   ├── lib/                  # API client, types, palette, derived-text logic
-│   └── hooks/                # TanStack Query hooks (metrics + session)
-│
-tests/                        # pytest suite (runs against a test database)
-scripts/
-└── hash_password.py          # generates PBKDF2 hashes for .env
-deploy/
-└── nginx.conf.example        # reference reverse-proxy config
-.github/workflows/tests.yml      # backend tests + frontend lint/build
-│
-reports/
-├── weekly_sales_report_*.md
-├── weekly_sales_report_*.pdf
-├── weekly_operations_report_*.md
-└── weekly_operations_report_*.pdf
-```
-
----
-
-## Database Tables
-
-Sales and KPI tables:
-
-```text
-customers
-orders
-products
-```
-
-Procurement and supply chain tables:
-
-```text
-suppliers
-purchase_orders
-inventory
-```
-
----
+The [schema](../app/database/schema.sql) creates nine tables. Sales uses `customers`, `orders` and `products`. Procurement uses `suppliers`, `purchase_orders` and `inventory`. Risk reviews use `agent_runs`, `agent_actions` and `agent_audit_events`.
 
 ## Environment Variables
 
@@ -639,99 +390,26 @@ Do not commit `.env` to GitHub.
 
 ---
 
-## Local Setup
+## Local setup
 
-Clone the repository:
+Follow the [installation instructions](../README.md#run-it-locally) for the API and dashboard. The local demo uses the larger synthetic dataset. The tests use a smaller fixture so exact amounts and delivery dates can be checked by hand.
 
-```bash
-git clone https://github.com/moatazsaad/ai-operations-automation-agent.git
-cd ai-operations-automation-agent
-```
+**Both initializers drop and recreate the nine application tables.** Use only a disposable database.
 
-Create and activate a virtual environment:
+| Command | Data source |
+|---|---|
+| `python -m app.database.seed_synthetic` | Generated demo with 20 suppliers and 300 purchase orders |
+| `python -m app.database.init_db` | Small fixture from [seed.sql](../app/database/seed.sql) |
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-Install dependencies:
+To add the risk review tables to an existing installation, back up the database first. Export the intended connection string in your shell and apply the migration. The `psql` command does not read the application's `.env` file.
 
 ```bash
-pip install --upgrade pip
-pip install -r requirements.txt
+psql "${DATABASE_URL:?Set DATABASE_URL first}" -v ON_ERROR_STOP=1 -f app/database/migrations/001_agent_tables.sql
 ```
 
-Create the database schema and load synthetic demo data:
+## Running the tests
 
-```bash
-createdb ai_ops
-python -m app.database.init_db
-```
-
-**Upgrading an existing database** (one that already has data) to the risk
-review tables: do *not* run `init_db` or `schema.sql`. Back up, then apply the
-non-destructive migration:
-
-```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f app/database/migrations/001_agent_tables.sql
-```
-
-`init_db` applies `app/database/schema.sql` (six business tables plus three
-agent workflow/audit tables) and
-`app/database/seed.sql` (fabricated suppliers, purchase orders, inventory, and
-orders - no real business data). Both files are idempotent for a fresh
-database but **drop and recreate those tables**, so never point them at a
-database holding data you want to keep. You can also apply them directly:
-
-```bash
-psql "$DATABASE_URL" -f app/database/schema.sql
-psql "$DATABASE_URL" -f app/database/seed.sql
-```
-
-Seed dates are relative to `CURRENT_DATE`, so "overdue PO" and "last 7 days"
-logic behaves the same whenever you load it.
-
-Start FastAPI:
-
-```bash
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-FastAPI docs:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-Start the Next.js frontend (needs FastAPI running first, with `ALLOWED_ORIGINS` including `http://localhost:3000`):
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-```text
-http://localhost:3000
-```
-
-Sign in with the `AUTH_USERNAME` / password you hashed into `.env`.
-
----
-
-## Running the Tests
-
-The suite runs against a real PostgreSQL instance rather than mocks, so the
-SQL in `app/services/` is genuinely exercised. It creates and uses a separate
-`ai_ops_test` database derived from your `DATABASE_URL` credentials - it never
-touches the database named in `DATABASE_URL` itself. Schema and synthetic seed
-data are applied automatically by `tests/conftest.py`.
-
-```bash
-pip install -r requirements-dev.txt
-python -m pytest
-```
+The [test setup](../README.md#tests) installs the standalone MCP package so the parity test can run. By default, `tests/conftest.py` derives the disposable `ai_ops_test` database from your PostgreSQL credentials. Use a connection URL with an explicit host, such as `localhost`, so database name substitution preserves a valid URL.
 
 Test credentials are generated inside `tests/conftest.py` and deliberately
 overwrite anything in `.env`, so the suite never exercises a real secret.
@@ -778,6 +456,7 @@ Authentication:
 ```text
 POST /auth/login     # {"username": "...", "password": "..."} -> sets HttpOnly cookie
 POST /auth/logout
+POST /auth/guest     # public demo only
 GET  /auth/session   # who am I; 200 either way
 ```
 
@@ -793,7 +472,7 @@ Generate sales report (operator or service key):
 POST /generate-report
 ```
 
-Generate operations report (operator or service key):
+Operators and service callers can generate the operations report. Demo sessions also have access while `PUBLIC_DEMO=true`.
 
 ```text
 POST /generate-operations-report
@@ -962,49 +641,18 @@ draft_sales_report_email
 
 ---
 
-## Example Manager Workflow
+## Operational limits
 
-1. Procurement and inventory data are stored in PostgreSQL.
-2. The system detects low stock, delayed purchase orders, supplier risks, and spend concentration.
-3. A manager opens the dashboard or asks the AI agent a natural-language question.
-4. The agent calls the correct backend tools and returns insights.
-5. The system generates a weekly Markdown/PDF operations report.
-6. Slack workflows deliver reports or notifications to the team.
-7. Managers use the insights to follow up with suppliers, approve replenishment, or escalate delays.
-
----
-
-## Security and Production Notes
-
-Completed:
-
-- Deployed the application on AWS EC2 with Ubuntu Linux
-- Configured FastAPI as a `systemd` service for automatic restart after crashes or server reboot
-- Deployed the Next.js frontend as a static export, served directly by Nginx
-- Added Nginx as a reverse proxy and single public entry point
-- Connected Cloudflare DNS to the EC2 Elastic IP using `aiops.moatazai.com`
-- Enabled HTTPS/SSL using Certbot and Let's Encrypt
-- Removed direct public access to the internal app port `8000`
-- Routed `/slack/events` through Nginx to FastAPI for Slack webhook handling
-- Added Slack signature verification using HMAC and timestamp checks
-- Added basic CloudWatch monitoring for CPU utilization, EC2 instance health checks, and NetworkIn/NetworkOut traffic
-
-Planned:
-
-- Store database backups outside EC2 using S3 or migrate PostgreSQL to RDS with automated backups
-- Move secrets from `.env` to AWS Secrets Manager or Parameter Store
-- Add CloudWatch alarms and deeper disk/log monitoring using CloudWatch Agent
-- Add user activity logging to track prompts, report generation, and Slack workflow actions
-
----
+Interactive Slack approvals live in memory and disappear when the API restarts. Trace an approved risk action through the database audit log. The [limitations guide](learning/appendix-b-limitations.md) covers other open issues.
 
 ## Documentation
 
 | Document | What it covers |
 |---|---|
-| [`docs/PROJECT_STATUS.md`](PROJECT_STATUS.md) | Current state, completed work, architectural decisions, test results, open items, and the phase roadmap |
-| [`docs/learning/`](learning/README.md) | 16-chapter technical study guide with a suggested study order, exercises, and interview questions |
+| [`docs/PROJECT_PROGRESS.md`](PROJECT_PROGRESS.md) | Current state, completed work, architectural decisions, test results, open items, and the phase roadmap |
+| [`docs/learning/`](learning/README.md) | Technical study guide with a suggested study order, exercises, and interview questions |
 | [`docs/learning/appendix-b-limitations.md`](learning/appendix-b-limitations.md) | Catalogued known limitations with severity, location, and fix |
+| [Contributing](../CONTRIBUTING.md) | Working rules for this repository, including the documentation-maintenance requirement |
 
 ---
 

@@ -51,59 +51,73 @@ extra instruction files in this folder.
 ```
 frontend/src/
 ├── app/
-│   ├── layout.tsx                 html shell + Providers
+│   ├── layout.tsx                 html shell + Providers (Geist, Geist Mono)
 │   ├── providers.tsx              QueryClient + ThemeProvider + MotionConfig
-│   ├── page.tsx                   AuthGate → AgentProvider → Dashboard
+│   ├── page.tsx                   AuthGate → AgentProvider → ViewProvider → AppShell + active view
 │   └── globals.css                design tokens (light + dark), @utility classes
 ├── components/
 │   ├── agent/
-│   │   ├── agent-context.tsx      AgentProvider / useAgent: the one agent thread
-│   │   ├── agent-console.tsx      the console: suggestions, answers, composer
-│   │   └── hero.tsx               headline, console, "how it works" pipeline
+│   │   ├── agent-context.tsx      AgentProvider / useAgent: the thread + panel open state
+│   │   ├── agent-console.tsx      suggestions, answers (with elapsed time), composer
+│   │   ├── agent-panel.tsx        docked side panel ≥1360px, modal sheet below
+│   │   ├── agent-mark.tsx         the agent's glyph (indigo is reserved for AI)
+│   │   └── referenced-records.tsx suppliers/items/POs an answer names, matched to loaded data
 │   ├── auth/
 │   │   ├── auth-gate.tsx          login screen or dashboard
-│   │   ├── login-screen.tsx       the form
-│   │   └── session-bar.tsx        who's signed in + sign out
+│   │   ├── login-screen.tsx       pipeline story + the form
+│   │   └── session-bar.tsx        who's signed in + sign out (sidebar and phone forms)
 │   ├── brand/logo-mark.tsx        the radar mark
 │   ├── shell/
-│   │   ├── top-bar.tsx            sticky nav with scroll-spy, data-mode pill
-│   │   └── section-shell.tsx      numbered section header
+│   │   ├── app-shell.tsx          sidebar / phone top bar, skip link, "/" shortcut
+│   │   ├── nav-items.ts           the five views
+│   │   ├── view-header.tsx        h1#view-title that receives focus on view change
+│   │   └── command-menu.tsx       Cmd/Ctrl+K: views, actions, risk search, ask the agent
+│   ├── views/
+│   │   ├── today-view.tsx         computed headline, risk spectrum, ask bar, KPIs, top risks
+│   │   └── types.ts
 │   ├── dashboard/
 │   │   ├── kpi-panel.tsx          5 headline figures
 │   │   ├── briefing.tsx           rule-derived briefing + recommended actions
+│   │   ├── today-panels.tsx       how it works, decision callout, ask bar, top risks
 │   │   ├── data-quality-notice.tsx
-│   │   ├── procurement-analytics.tsx  risk map, watch list, 5 charts
+│   │   ├── procurement-analytics.tsx  risk map + watch list, scorecard, delays, stock
 │   │   ├── charts/
-│   │   │   ├── chart-kit.tsx      shared axis, tooltip, tick, empty state
+│   │   │   ├── chart-kit.tsx      shared axis, tooltip, legend key, empty state
 │   │   │   ├── supplier-risk-map.tsx  on-time rate vs spend scatter
-│   │   │   ├── top-n-bar-chart.tsx
-│   │   │   └── delay-severity-chart.tsx
+│   │   │   ├── supplier-scorecard.tsx sortable spend / on-time / delayed table
+│   │   │   ├── delay-dumbbell.tsx     average vs max days late
+│   │   │   └── stock-position.tsx     bullet bars against reorder point
 │   │   ├── detailed-data-tabs.tsx 6 tabs of tables
 │   │   ├── data-table.tsx         search, sort, CSV export
-│   │   ├── generate-report-button.tsx
-│   │   ├── animated-counter.tsx
-│   │   └── skeletons.tsx
-│   ├── risk/                      Phase 2 — "AI Risk Review" section
-│   │   ├── risk-review-section.tsx  tabs: register / AI review / audit trail
+│   │   ├── generate-report-button.tsx  the Reports view
+│   │   └── animated-counter.tsx
+│   ├── risk/                      Phase 2 — the Risks view
+│   │   ├── risk-review-section.tsx  stages + tabs: register / AI review / audit trail
 │   │   ├── risk-register-list.tsx   deterministic register, server order
+│   │   ├── risk-spectrum.tsx        one tick per risk, keyboard-navigable
 │   │   ├── action-card.tsx          one proposed action + approve/reject dialog
-│   │   ├── audit-trail.tsx          append-only event table
-│   │   └── risk-badges.tsx          severity, stockout vs low stock, status
-│   └── ui/                        shadcn-style primitives
+│   │   ├── audit-trail.tsx          append-only event timeline
+│   │   └── risk-badges.tsx          severity, stockout, action status
+│   └── ui/                        shadcn-style primitives + kit.tsx (Panel, Notice, …)
 ├── hooks/
 │   ├── use-metrics.ts             parallel queries + 2 mutations, retryFailed
 │   ├── use-risk-review.ts         register, runs, audit + start/decide mutations
 │   ├── use-session.ts             session query + login/logout
-│   └── use-active-section.ts      scroll-spy for the top bar
+│   ├── use-view.tsx               hash-based views (#today, #risks, …)
+│   └── use-media-query.ts
 └── lib/
     ├── api.ts                     typed client, error classes
     ├── types.ts                   mirrors the Pydantic models
     ├── derive-dashboard-text.ts   KPIs, briefing, grouped actions
     ├── markdown.tsx               safe Markdown subset for agent answers
     ├── data-mode.ts               NEXT_PUBLIC_DATA_MODE → "Synthetic data" label
-    ├── colors.ts                  CVD-safe chart palette
     ├── format.ts, clean-column-name.ts, utils.ts
 ```
+
+Views are switched by the URL hash, not routes: the app is one static page,
+and `/reports/` is already a backend path that Nginx proxies. Old anchors
+still work — `#overview` opens Today, `#agent` opens Today with the agent
+panel, `#risk` opens Risks.
 
 ---
 
@@ -545,33 +559,26 @@ allows NULLs that schema.sql forbids (appendix B 4.13). No component turns
 
 ## 8. Charts and accessibility
 
-```ts
-// lib/colors.ts
-export const CHART_COLORS = {
-  blue: "#2a78d6",    // Spend by Supplier
-  green: "#008300",   // On-Time Delivery Rate
-  magenta: "#e87ba4", // Delayed Purchase Orders
-  yellow: "#eda100",  // Inventory Risk
-  aqua: "#1baf7a",    // Average Days Delayed
-  orange: "#eb6834",  // Max Days Delayed
-} as const;
-```
+Chart colour comes from CSS tokens in `globals.css`, not a JS palette:
+`--series-1` (blue) and `--series-2` (orange) for the two measures that are
+ever plotted together, the `--sev-*` steps for severity, and grey for
+"everything else". The pair was checked with the dataviz palette validator in
+both themes (colour-vision-deficiency separation passes; light-mode orange is
+below 3:1 against the surface, so every orange mark is also direct-labelled).
+Text never takes a series colour — values and labels stay in text tokens.
 
-One palette, documented as colourblind-safe, with a fixed semantic assignment
-— spend is always blue, inventory risk always yellow. Consistent colour
-meaning across five charts is what lets someone scan the section without
-re-reading legends.
-
-The analytics section opens with a **supplier risk map**
+Analytics opens with a **supplier risk map**
 (`SupplierRiskMap`): on-time rate on x, spend on y, bubble size = delayed POs,
 with the mean rate and median spend drawn as reference lines. The shaded
 quadrant (high spend, below-average delivery) is the watch list shown beside
-it. Suppliers with no delivered POs are left off the map, because their 0%
-rate means "unknown", not "always late" (§7 caveat). Below it: four top-10
-horizontal bars (`TopNBarChart`) and a grouped bar chart comparing average
-versus max days delayed (`DelaySeverityChart`). `chart-kit.tsx` holds the
-shared tooltip, axis ticks (truncated, full name in a `title`) and empty
-state, so all six charts read as one system in light and dark.
+it, and the y-axis uses round 1/2/5 steps. Suppliers with no delivered POs are left off the map, because their 0%
+rate means "unknown", not "always late" (§7 caveat). Below it: a sortable
+**supplier scorecard** (spend bar and share, on-time meter, delayed of
+total), a **dumbbell** of average versus maximum days late for the five worst
+suppliers, and **stock position** bullet bars (on hand against reorder point
+and safety stock). These replaced five near-identical top-10 bar charts, which
+showed the same rows without saying how they related. `chart-kit.tsx` holds
+the shared tooltip, axis ticks, legend keys and empty state.
 
 `KpiPanel` uses `AnimatedCounter` to count values up — which is why
 `computeKpis` returns **raw numbers rather than formatted strings**, with
@@ -581,9 +588,20 @@ reduced motion.
 
 ### The agent console
 
-The agent is the first thing on the page. `AgentProvider` (in
+The agent lives in a panel that is reachable from every view: the ask bar on
+Today, the sidebar button, `/` anywhere, or the command menu (Cmd/Ctrl+K).
+At 1360px and wider it docks beside the page; below that it is a modal sheet
+and the rest of the app is made `inert`. `AgentProvider` (in
 `agent-context.tsx`) holds the thread, so the console, the briefing's **Ask**
-buttons and the analytics watch list all send questions to the same place.
+buttons, a risk's "Ask the agent about this" and the analytics watch list all
+send questions to the same place.
+
+While a question runs, the console shows the real elapsed time — there is no
+fabricated progress or tool-call trace, because `/run-agent` doesn't stream
+one. Under each answer, **Referenced records** lists the suppliers, items and
+PO numbers the answer names that exist in the data already loaded (plain
+string matching, longest name first); each opens the highest-ranked risk that
+involves it, or the Analytics/Data view if none does.
 It's a client-side list only: `/run-agent` is single-turn and stores nothing,
 so each question is answered on its own and the thread is gone on reload. The
 console says so under the composer. One question runs at a time.
@@ -596,8 +614,8 @@ Answers come back as Markdown. `lib/markdown.tsx` renders a small subset
 
 The frontend can't tell which database the API reads, so the build declares
 it: `NEXT_PUBLIC_DATA_MODE` (`lib/data-mode.ts`). Anything other than
-`production` is labelled **Synthetic data**, in the top bar, under the hero
-and in the footer. Defaulting to "synthetic" means a build that forgets the
+`production` is labelled **Synthetic data**, in the sidebar, in the Today
+header and in the footer. Defaulting to "synthetic" means a build that forgets the
 variable never presents demo figures as real ones. It's a label, not a secret,
 so it's fine in the public bundle.
 
@@ -709,8 +727,9 @@ overflows, so 7.7 was a misdiagnosis.
 serves the static build from `out/`, answers every `/auth` and `/api`
 request with synthetic fixtures (no backend, no database, no credentials),
 and loads the page at 360px and 390px. It fails if the page scrolls
-sideways on load or on any of the six data tabs, if the data-quality notice
-is missing, or if a cell prints `null`. The fixtures are deliberately
+sideways on any of the five views, any of the six data tabs, an expanded
+risk, or with the agent sheet or command menu open; if the data-quality
+notice is missing; or if a cell prints `null`. The fixtures are deliberately
 awkward: a 52-character item name, a long username, missing values. It
 fails (580px) with the header fix reverted and passes with it:
 

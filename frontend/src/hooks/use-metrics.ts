@@ -20,6 +20,7 @@ export function useDashboardMetrics() {
     ],
   });
 
+  // These names must stay in the same order as the seven requests above.
   const [
     lowStockItems,
     delayedPurchaseOrders,

@@ -1,11 +1,11 @@
-// Animates a number counting up from 0 to its real value on mount, instead
-// of just popping into view. Takes a plain number and an optional formatter
-// so it can render "$33,614,650.00" or "69.33%" while still animating the
-// underlying number.
+// Counts a number up from 0 to its value on mount, instead of popping into
+// view. Takes a plain number and an optional formatter so it can render
+// "$33.6M" or "69.33%" while animating the underlying number. With reduced
+// motion requested, it shows the final value straight away.
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useMotionValue, animate } from "motion/react";
+import { useLayoutEffect, useRef } from "react";
+import { animate } from "motion/react";
 
 interface AnimatedCounterProps {
   value: number;
@@ -15,26 +15,31 @@ interface AnimatedCounterProps {
 
 export function AnimatedCounter({ value, formatter, className }: AnimatedCounterProps) {
   const spanRef = useRef<HTMLSpanElement>(null);
-  // A MotionValue holds the in-progress number during the animation - it
-  // lives outside React state so updating it every frame doesn't trigger a
-  // React re-render each time (better animation performance).
-  const motionValue = useMotionValue(0);
+  const from = useRef(0);
 
-  useEffect(() => {
-    const format = formatter ?? ((n: number) => Math.round(n).toLocaleString());
+  // A layout effect, so the first frame is drawn before paint (no flash of
+  // an empty span). The span's text belongs to this effect, not to React.
+  useLayoutEffect(() => {
+    const format = formatter ?? ((n: number) => Math.round(n).toLocaleString("en-US"));
+    const el = spanRef.current;
+    if (!el) return;
 
-    // Write the very first frame synchronously so the number doesn't
-    // flash "0" before the animation's first tick fires.
-    if (spanRef.current) spanRef.current.textContent = format(0);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.textContent = format(value);
+      from.current = value;
+      return;
+    }
 
-    const controls = animate(motionValue, value, {
-      duration: 1,
-      ease: "easeOut",
+    // Updating the text directly keeps React out of the 60fps loop.
+    el.textContent = format(from.current);
+    const controls = animate(from.current, value, {
+      duration: 0.9,
+      ease: [0.22, 1, 0.36, 1],
       onUpdate: (latest) => {
-        if (spanRef.current) spanRef.current.textContent = format(latest);
+        el.textContent = format(latest);
       },
     });
-
+    from.current = value;
     return () => controls.stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);

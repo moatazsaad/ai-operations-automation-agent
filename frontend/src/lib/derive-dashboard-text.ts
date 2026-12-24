@@ -10,7 +10,7 @@ import type {
   ReorderRecommendation,
   TopDelayedSupplier,
 } from "./types";
-import { formatMoney } from "./format";
+import { formatMoney, pluralize } from "./format";
 
 export function formatPercent(value: number): string {
   return `${value.toFixed(2)}%`;
@@ -60,7 +60,7 @@ export function buildInsights(data: DashboardData): BriefingItem[] {
 
   if (data.delayedPurchaseOrders.length) {
     insights.push({
-      text: `${data.delayedPurchaseOrders.length} purchase order(s) are delayed and may need supplier follow-up.`,
+      text: `${pluralize(data.delayedPurchaseOrders.length, "purchase order")} ${data.delayedPurchaseOrders.length === 1 ? "is" : "are"} delayed and may need supplier follow-up.`,
       prompt: "Show me delayed purchase orders",
       tone: "risk",
     });
@@ -68,7 +68,7 @@ export function buildInsights(data: DashboardData): BriefingItem[] {
 
   if (data.lowStockItems.length) {
     insights.push({
-      text: `${data.lowStockItems.length} item(s) are below reorder point and may create inventory risk.`,
+      text: `${pluralize(data.lowStockItems.length, "item")} ${data.lowStockItems.length === 1 ? "is" : "are"} below the reorder point and may create inventory risk.`,
       prompt: "Show me low stock items",
       tone: "risk",
     });
@@ -87,8 +87,8 @@ export function buildInsights(data: DashboardData): BriefingItem[] {
     const worst = data.topDelayedSuppliers[0];
     insights.push({
       text:
-        `${worst.supplier_name} is the top delayed supplier with ${worst.delayed_po_count} delayed POs, ` +
-        `${worst.average_days_delayed} average days delayed, and ${worst.max_days_delayed} max days delayed.`,
+        `${worst.supplier_name} is the most delayed supplier: ${pluralize(worst.delayed_po_count, "delayed PO")}, ` +
+        `${worst.average_days_delayed} days late on average and ${worst.max_days_delayed} at most.`,
       prompt: "Show me top delayed suppliers by average days delayed",
       tone: "risk",
     });

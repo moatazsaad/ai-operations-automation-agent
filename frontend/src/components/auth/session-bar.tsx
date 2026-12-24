@@ -1,57 +1,85 @@
-// Who's signed in, whether the session is read-only, and sign-out. A guest
-// of the public demo gets a "Sign in" link instead, for the operator.
+// Who's signed in, what they may do, and sign-out. A guest of the public
+// demo gets "Operator sign in" instead.
 "use client";
 
-import { LogIn, LogOut, Loader2, Lock } from "lucide-react";
+import { LogIn, LogOut, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { setWantsOperatorSignIn, useLogout, useSession } from "@/hooks/use-session";
+import { cn } from "@/lib/utils";
 
-export function SessionBar() {
+function useSessionLabels() {
   const { username, isOperator, isGuest } = useSession();
-  const { mutate: logout, isPending } = useLogout();
-
-  const name = isGuest ? "Guest" : username;
-  const title = isOperator
-    ? "Operator: full access"
+  const name = isGuest ? "Guest" : (username ?? "Unknown");
+  const role = isOperator ? "Operator" : "Read-only";
+  const detail = isOperator
+    ? "Full access: run reviews and decide actions."
     : isGuest
-      ? "Public demo: read-only. Ask the agent and generate the report; risk-review decisions are disabled."
-      : "Demo: read-only. Operator actions are disabled.";
+      ? "Public demo: ask the agent and generate the report. Review decisions are disabled."
+      : "Demo account: operator actions are disabled.";
+  return { name, role, detail, isOperator, isGuest };
+}
 
-  function handleClick() {
-    if (isGuest) setWantsOperatorSignIn(true);
-    logout();
-  }
+function useSignOut() {
+  const { isGuest } = useSession();
+  const { mutate: logout, isPending } = useLogout();
+  return {
+    isPending,
+    signOut: () => {
+      if (isGuest) setWantsOperatorSignIn(true);
+      logout();
+    },
+  };
+}
+
+function Avatar({ name, className }: { name: string; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-[0.6875rem] font-semibold uppercase text-background",
+        className
+      )}
+    >
+      {name.charAt(0)}
+    </span>
+  );
+}
+
+/** The sidebar footer: name, role and the sign-out button. */
+export function SessionCard() {
+  const { name, role, detail, isOperator, isGuest } = useSessionLabels();
+  const { signOut, isPending } = useSignOut();
+  const label = isGuest ? "Operator sign in" : "Sign out";
 
   return (
-    <div className="flex min-w-0 items-center gap-1">
-      <div
-        className="flex min-w-0 items-center gap-2 rounded-full border border-hairline bg-surface py-1 pr-2.5 pl-1"
-        title={title}
-      >
-        <span
-          aria-hidden="true"
-          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground text-[0.6875rem] font-semibold uppercase text-background"
-        >
-          {name?.charAt(0) ?? "?"}
-        </span>
-        <span className="hidden max-w-[10rem] truncate text-xs font-medium sm:inline">{name}</span>
-        <span
-          className={`eyebrow flex items-center gap-1 rounded-full px-1.5 py-0.5 !text-[0.625rem] ${
-            isOperator ? "bg-primary/12 text-primary" : "bg-muted text-muted-foreground"
-          }`}
-        >
-          {!isOperator && <Lock className="size-2.5" aria-hidden="true" />}
-          {isOperator ? "Operator" : "Read-only"}
-        </span>
+    <div className="flex items-center gap-2.5" title={detail}>
+      <Avatar name={name} />
+      <div className="min-w-0 flex-1 leading-tight">
+        <p className="truncate text-[0.8125rem] font-medium">{name}</p>
+        <p className={cn("text-[0.6875rem]", isOperator ? "text-agent-ink" : "text-muted-foreground")}>{role}</p>
       </div>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={handleClick}
-        disabled={isPending}
-        aria-label={isGuest ? "Operator sign in" : "Sign out"}
-        title={isGuest ? "Operator sign in" : "Sign out"}
-      >
+      <Button variant="ghost" size="icon-sm" onClick={signOut} disabled={isPending} aria-label={label} title={label}>
+        {isPending ? <Loader2 className="animate-spin" /> : isGuest ? <LogIn /> : <LogOut />}
+      </Button>
+    </div>
+  );
+}
+
+/** The compact form for the phone top bar. */
+export function SessionBar() {
+  const { name, role, detail, isGuest } = useSessionLabels();
+  const { signOut, isPending } = useSignOut();
+  const label = isGuest ? "Operator sign in" : `Sign out ${name}`;
+
+  return (
+    <div className="flex items-center gap-1">
+      <span className="sr-only">
+        Signed in as {name}, {role}.
+      </span>
+      <span title={`${name} · ${role}. ${detail}`}>
+        <Avatar name={name} className="size-6 text-[0.625rem]" />
+      </span>
+      <Button variant="ghost" size="icon-sm" onClick={signOut} disabled={isPending} aria-label={label} title={label}>
         {isPending ? <Loader2 className="animate-spin" /> : isGuest ? <LogIn /> : <LogOut />}
       </Button>
     </div>

@@ -34,6 +34,7 @@ Pure: no database and no model calls. The caller builds the fact base.
 import ast
 import json
 
+from app.services.risk_service import INVENTORY_INBOUND_ON_SCHEDULE, INVENTORY_NO_INBOUND
 from app.services.claim_check_service import FACT_ERRORS, PHRASE_ERRORS, Context, check_text
 
 CONFLICTING, LIMITED, CHECKED = "conflicting", "limited", "checked"
@@ -45,6 +46,54 @@ MAX_SENTENCE = 300
 # Free-text proposal params worth checking. An escalation's subject and
 # body are written by code (action_service), so there is nothing to check.
 _TEXT_PARAMS = ("justification", "reason")
+
+
+def stock_relation(stock, threshold) -> str | None:
+    if stock is None or threshold is None:
+        return None
+    if stock == threshold:
+        return "equal to"
+    return "below" if stock < threshold else "above"
+
+
+def snapshot_evidence(risk: dict) -> list[str]:
+    """Render review facts separately from model claims, using the same risk snapshot."""
+    lines = []
+    # Keep the source numbers separate so a reviewer can compare them with the answer.
+    stock = risk.get("current_stock")
+    if stock is not None:
+        comparisons = []
+        for key in ("reorder_point", "safety_stock"):
+            label = key.replace("_", " ")
+            threshold = risk.get(key)
+            relation = stock_relation(stock, threshold)
+            comparisons.append(f"{relation} {label} ({threshold})" if relation else f"{label} is missing")
+        lines.append(f"{risk['item_name']} has {stock} on hand, " + ", ".join(comparisons) + ".")
+
+    suppliers = risk.get("supplier_names") or []
+    if suppliers:
+        lines.append("Suppliers: " + ", ".join(suppliers) + ".")
+    share = risk.get("supplier_spend_share")
+    if share is not None:
+        lines.append(f"Supplier accounts for {share:.1f}% of spend.")
+
+    orders = risk.get("purchase_order_ids") or []
+    if orders:
+        references = ", ".join(f"PO #{number}" for number in orders)
+        days = risk.get("urgency_days")
+        if days and days > 0:
+            label = "longest delay, " if len(orders) > 1 else ""
+            references += f" ({label}{days} {'day' if days == 1 else 'days'} late)"
+        elif risk.get("risk_type") == INVENTORY_INBOUND_ON_SCHEDULE:
+            references += " (not yet due)"
+        lines.append(references + ".")
+    elif risk.get("risk_type") == INVENTORY_NO_INBOUND:
+        lines.append("No open inbound purchase order.")
+
+    if risk.get("qualified_suppliers"):
+        lines.append("Qualified suppliers: " + ", ".join(risk["qualified_suppliers"]) + ".")
+    lines.extend(risk.get("data_quality_issues") or [])
+    return [f"Source record — {line}" for line in lines]
 
 
 def _usable(value) -> bool:
@@ -149,6 +198,7 @@ def check_analysis(risk: dict, analysis: dict, proposals: list, *, lookup_made: 
                 flagged.append({"where": where, "text": claim.text, "status": claim.status,
                                 "sentence": claim.sentence[:MAX_SENTENCE]})
 
+    # A figure that disagrees with a record is different from one we cannot verify.
     conflicts = [f for f in flagged if f["status"] != "unsupported"]
     unsupported = [f for f in flagged if f["status"] == "unsupported"]
     gaps = list(risk.get("data_quality_issues") or [])

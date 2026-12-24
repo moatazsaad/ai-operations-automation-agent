@@ -24,19 +24,19 @@ interface DetailedDataTabsProps {
 
 export function DetailedDataTabs(props: DetailedDataTabsProps) {
   const tabs = [
-    { value: "reorder", label: "Reorder Recommendations", rows: props.reorderRecommendations, empty: "No reorder recommendations." },
-    { value: "low-stock", label: "Low Stock", rows: props.lowStockItems, empty: "No low-stock items." },
+    { value: "reorder", label: "Reorder recommendations", rows: props.reorderRecommendations, empty: "No reorder recommendations." },
+    { value: "low-stock", label: "Low stock", rows: props.lowStockItems, empty: "No low-stock items." },
     { value: "delayed-pos", label: "Delayed POs", rows: props.delayedPurchaseOrders, empty: "No delayed purchase orders." },
     {
       value: "supplier-performance",
-      label: "Supplier Performance",
+      label: "Supplier performance",
       rows: props.supplierPerformance,
       empty: "No supplier performance data.",
     },
-    { value: "spend", label: "Spend by Supplier", rows: props.spendBySupplier, empty: "No spend data." },
+    { value: "spend", label: "Spend by supplier", rows: props.spendBySupplier, empty: "No spend data." },
     {
       value: "top-delayed",
-      label: "Top Delayed Suppliers",
+      label: "Top delayed suppliers",
       rows: props.topDelayedSuppliers,
       empty: "No delayed supplier severity data.",
     },
@@ -45,13 +45,11 @@ export function DetailedDataTabs(props: DetailedDataTabsProps) {
   return (
     <Tabs defaultValue="reorder">
       <div className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <TabsList className="h-auto w-max">
+        <TabsList variant="segment">
           {tabs.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="gap-2 px-3 py-1">
+            <TabsTrigger key={tab.value} value={tab.value}>
               {tab.label}
-              <span className="figure rounded bg-foreground/[0.06] px-1 text-[0.6875rem] text-muted-foreground">
-                {tab.rows.length}
-              </span>
+              <span className="tabular text-[0.6875rem] text-muted-foreground">{tab.rows.length}</span>
             </TabsTrigger>
           ))}
         </TabsList>

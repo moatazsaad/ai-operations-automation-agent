@@ -2,9 +2,10 @@
 //
 // Serves out/ locally, answers every /auth and /api request with the
 // synthetic fixtures below (no backend, no database, no credentials), and
-// fails if the page scrolls horizontally at phone widths - on load and on
-// every "Detailed Procurement Data" tab. The fixtures are deliberately
-// awkward: long names, missing values, data-quality notes.
+// fails if the page scrolls horizontally at phone widths - on every view
+// (Today, Risks, Analytics, Data, Reports), every Data tab, and with the
+// agent sheet and command menu open. The fixtures are deliberately awkward:
+// long names, missing values, data-quality notes.
 //
 // Not part of CI or package.json: it needs Playwright and a Chromium
 // download, which this project doesn't otherwise depend on. Run it with a
@@ -58,6 +59,7 @@ const FIXTURES = {
   ],
   "/api/metrics/risk-register": [risk],
   "/api/risk-review/runs": [],
+  "/api/risk-review/audit": [],
 };
 
 function serve() {
@@ -111,28 +113,57 @@ function overflowReport() {
           ? route.fulfill({ status: 404, contentType: "application/json", body: '{"detail":"not mocked"}' })
           : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
       });
-      await page.goto(base);
-      await page.getByText("AI Procurement Control Tower").waitFor();
-      await page.getByText("Detailed Procurement Data").waitFor();
-      await page.waitForTimeout(500);
+      const noSideScroll = async (label) => {
+        const report = await page.evaluate(overflowReport);
+        check(`${width}px: ${label} does not scroll the page sideways`, report.scrollWidth <= report.width,
+          `scrollWidth=${report.scrollWidth} ${report.offenders.join(" | ")}`);
+      };
+      const openView = async (view) => {
+        await page.evaluate((hash) => { window.location.hash = hash; }, view);
+        await page.locator("#view-title").waitFor();
+        await page.waitForTimeout(400);
+      };
 
-      let report = await page.evaluate(overflowReport);
-      check(`${width}px: page does not scroll sideways on load`, report.scrollWidth <= report.width,
-        `scrollWidth=${report.scrollWidth} ${report.offenders.join(" | ")}`);
+      await page.goto(base);
+      await page.locator("#view-title").waitFor();
+      await page.waitForTimeout(500);
+      await noSideScroll("Today");
       check(`${width}px: data-quality notice shown`, await page.getByText("2 data gaps").isVisible());
 
-      for (const tab of ["Reorder Recommendations", "Low Stock", "Delayed POs", "Supplier Performance", "Spend by Supplier", "Top Delayed Suppliers"]) {
-        await page.getByRole("tab", { name: tab }).click();
-        await page.waitForTimeout(100);
-        report = await page.evaluate(overflowReport);
-        check(`${width}px: "${tab}" tab does not scroll the page`, report.scrollWidth <= report.width,
-          `scrollWidth=${report.scrollWidth} ${report.offenders.join(" | ")}`);
+      for (const view of ["risks", "analytics", "reports", "data"]) {
+        await openView(view);
+        await noSideScroll(view[0].toUpperCase() + view.slice(1));
       }
 
-      await page.getByRole("tab", { name: "Reorder Recommendations" }).click();
+      for (const tab of ["Reorder recommendations", "Low stock", "Delayed POs", "Supplier performance", "Spend by supplier", "Top delayed suppliers"]) {
+        await page.getByRole("tab", { name: tab }).click();
+        await page.waitForTimeout(100);
+        await noSideScroll(`"${tab}" tab`);
+      }
+
+      await page.getByRole("tab", { name: "Reorder recommendations" }).click();
       const missingCells = await page.locator("td", { hasText: /^missing$/ }).count();
       check(`${width}px: missing values render as "missing", never "null"`,
         missingCells >= 2 && (await page.locator("td", { hasText: /^null$/ }).count()) === 0, `missing cells=${missingCells}`);
+
+      // The risk row expands in place; its detail must fit too.
+      await openView("risks");
+      await page.locator("[data-risk-key] button[aria-expanded]").first().click();
+      await page.waitForTimeout(300);
+      await noSideScroll("An expanded risk");
+
+      // Overlays: the agent sheet ("/") and the command menu.
+      await page.keyboard.press("/");
+      await page.locator("#agent-prompt").waitFor();
+      await page.waitForTimeout(500); // let the sheet finish sliding in
+      await noSideScroll("The agent sheet");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox").waitFor();
+      await page.waitForTimeout(300);
+      await noSideScroll("The command menu");
+      await page.keyboard.press("Escape");
       await page.close();
     }
   } finally {

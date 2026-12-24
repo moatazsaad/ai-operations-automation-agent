@@ -117,12 +117,22 @@ def _echoes_instructions(answer: str, instructions: str) -> bool:
     return any(f" {' '.join(words[i:i + span])} " in output for i in range(len(words) - span + 1))
 
 
+class EmptyChatReply(Exception):
+    """The provider completed a turn without a usable response."""
+
+
 async def run_operations_chat(agent: Agent, prompt: str, *, hooks=None) -> str:
     """Apply the same checks to public chat, Slack, CLI and offline evaluation."""
+    # Catch common requests for private instructions before sending anything to the model.
     if _PRIVATE_REQUEST.search(_normalized(prompt)):
         return _REFUSAL
+    # The runner can call several tools before it returns one answer.
     result = await Runner.run(agent, prompt, hooks=hooks)
+    # A tool may already have run. Replaying the whole turn could repeat a write.
+    if result.final_output is None or not str(result.final_output).strip():
+        raise EmptyChatReply("The agent returned an empty response. Check the result before retrying.")
     answer = str(result.final_output)
+    # Check the final answer too, in case it quotes the private instructions.
     return _REFUSAL if _echoes_instructions(answer, agent.instructions) else answer
 
 

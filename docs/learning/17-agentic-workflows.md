@@ -431,7 +431,7 @@ current data before doing anything:
 
 #### What the service doesn't do
 
-- **Check roles.** Per project rules, services know nothing about roles; the
+- **Check roles.** Per [CONTRIBUTING.md](../../CONTRIBUTING.md), services know nothing about roles; the
   router (stage 5) enforces `require_operator`. The `actor` and `actor_role`
   passed in are recorded, not trusted.
 - **Retry.** If the process dies between claim and finish, the action stays
@@ -687,7 +687,7 @@ Before the two undated statuses existed, an undated delivery fell through the
 the name is trimmed and capped at 200 characters and passed as a query
 parameter.
 
-Both are reads, so `READ_ONLY_BLOCKED_MCP_TOOLS` is unchanged and the demo
+Both reads appear in `READ_ONLY_TOOLS`, so the demo
 role, the Slack agent and the risk analyst all get them. Both were written
 **with docstrings** — the pattern chapter 7 recommends for every tool. The
 chat agent's instructions gained two routing lines for them.
@@ -763,8 +763,7 @@ Design choices:
   seed supplier or item name appears in the message.
 - **Notify-only.** Approval happens in the dashboard. Slack carries no
   mapping from Slack identity to app roles, so a Slack "approve" would let
-  anyone in the channel act as the operator (approved decision 1, §7.9 of
-  `PROJECT_STATUS.md`).
+  anyone in the channel act as the operator ([archived decision, §7.9](https://github.com/moatazsaad/ai-operations-automation-agent/blob/bfa42d4dab062c0c1ad770c0725ae4115e2c8538/docs/PROJECT_STATUS.md)).
 - **No duplicates.** It fires once, after `finish_run`, and only when the
   review proposed something new — a review whose proposals were all
   duplicates of open actions sends nothing. Action-level Slack messages

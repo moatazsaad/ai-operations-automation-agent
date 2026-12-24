@@ -10,20 +10,6 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans);
-  --font-display: var(--font-display-serif);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -40,14 +26,31 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  /* Product tokens: a raised surface, a hairline, and the four severities. */
+
+  /* Product tokens. Surfaces: the page (paper), a raised panel (surface)
+     and a recessed plane (sunken: sidebar, table heads, wells). */
   --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
   --color-hairline: var(--hairline);
+  /* The agent's colour. Used only where the model is involved, so colour
+     says "AI did this" without a label having to. */
+  --color-agent: var(--agent);
+  --color-agent-foreground: var(--agent-foreground);
+  --color-agent-ink: var(--agent-ink);
+  /* Severity: fills for dots, rails and bars; inks for text on paper. */
   --color-sev-critical: var(--sev-critical);
   --color-sev-high: var(--sev-high);
   --color-sev-medium: var(--sev-medium);
   --color-sev-low: var(--sev-low);
+  --color-sev-critical-ink: var(--sev-critical-ink);
+  --color-sev-high-ink: var(--sev-high-ink);
+  --color-sev-medium-ink: var(--sev-medium-ink);
   --color-positive: var(--positive);
+  --color-positive-ink: var(--positive-ink);
+  /* Chart series, validated with the dataviz palette checker. */
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -55,93 +58,96 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  --animate-scan: scan 1.6s ease-in-out infinite;
 }
 
-/* Visual identity: an instrument panel, not a card grid. Cool paper and
-   ink neutrals, one cobalt accent for "the system is acting", and severity
-   colors reserved for risk. Values are oklch so light/dark pairs keep the
-   same perceived hue. */
+/* Visual identity: a precision instrument. Cool neutrals and blue-black ink
+   carry almost everything; the primary action is ink, not a brand colour.
+   Three colour families each have one job - severity (warm scale) for risk,
+   green for done, and electric indigo for the agent - so a colour on screen
+   always means something. All values are oklch so light/dark pairs keep the
+   same hue. */
 :root {
-  --background: oklch(0.982 0.003 255);
-  --foreground: oklch(0.2 0.02 262);
+  --background: oklch(0.984 0.002 265);
+  --foreground: oklch(0.2 0.012 265);
   --surface: oklch(1 0 0);
-  --hairline: oklch(0.2 0.02 262 / 9%);
+  --sunken: oklch(0.968 0.003 265);
+  --hairline: oklch(0.2 0.012 265 / 8%);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 262);
+  --card-foreground: oklch(0.2 0.012 265);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 262);
-  --primary: oklch(0.52 0.19 262);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.955 0.006 260);
-  --secondary-foreground: oklch(0.25 0.02 262);
-  --muted: oklch(0.955 0.006 260);
-  --muted-foreground: oklch(0.5 0.018 262);
-  --accent: oklch(0.95 0.02 262);
-  --accent-foreground: oklch(0.3 0.08 262);
-  --destructive: oklch(0.56 0.21 25);
-  --border: oklch(0.2 0.02 262 / 11%);
-  --input: oklch(0.2 0.02 262 / 14%);
-  --ring: oklch(0.52 0.19 262);
-  --sev-critical: oklch(0.56 0.21 25);
-  --sev-high: oklch(0.62 0.17 45);
-  --sev-medium: oklch(0.7 0.15 78);
-  --sev-low: oklch(0.6 0.02 262);
-  --positive: oklch(0.55 0.13 155);
-  --chart-1: oklch(0.52 0.19 262);
-  --chart-2: oklch(0.55 0.13 155);
-  --chart-3: oklch(0.7 0.15 78);
-  --chart-4: oklch(0.62 0.17 45);
-  --chart-5: oklch(0.6 0.02 262);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.2 0.02 262);
-  --sidebar-primary: oklch(0.52 0.19 262);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.955 0.006 260);
-  --sidebar-accent-foreground: oklch(0.25 0.02 262);
-  --sidebar-border: oklch(0.2 0.02 262 / 11%);
-  --sidebar-ring: oklch(0.52 0.19 262);
+  --popover-foreground: oklch(0.2 0.012 265);
+  --primary: oklch(0.2 0.012 265);
+  --primary-foreground: oklch(0.99 0.002 265);
+  --secondary: oklch(0.955 0.004 265);
+  --secondary-foreground: oklch(0.22 0.012 265);
+  --muted: oklch(0.948 0.004 265);
+  --muted-foreground: oklch(0.49 0.012 265);
+  --accent: oklch(0.95 0.004 265);
+  --accent-foreground: oklch(0.2 0.012 265);
+  --destructive: oklch(0.53 0.2 27);
+  --border: oklch(0.2 0.012 265 / 12%);
+  --input: oklch(0.2 0.012 265 / 17%);
+  --ring: oklch(0.53 0.22 278);
+  --agent: oklch(0.53 0.22 278);
+  --agent-foreground: oklch(0.99 0 0);
+  --agent-ink: oklch(0.48 0.21 278);
+  --sev-critical: oklch(0.57 0.21 27);
+  --sev-high: oklch(0.67 0.17 50);
+  --sev-medium: oklch(0.78 0.15 82);
+  --sev-low: oklch(0.7 0.01 265);
+  --sev-critical-ink: oklch(0.5 0.19 27);
+  --sev-high-ink: oklch(0.5 0.14 48);
+  --sev-medium-ink: oklch(0.48 0.1 75);
+  --positive: oklch(0.6 0.14 155);
+  --positive-ink: oklch(0.45 0.11 155);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --radius: 0.5rem;
+  --shadow-color: 265 30% 20%;
+  --panel-shadow: 0 1px 2px oklch(0.2 0.02 265 / 4%);
+  --pop-shadow: 0 1px 2px oklch(0.2 0.02 265 / 6%), 0 16px 40px -16px oklch(0.2 0.03 265 / 22%);
 }
 
 .dark {
-  --background: oklch(0.16 0.014 262);
-  --foreground: oklch(0.955 0.006 260);
-  --surface: oklch(0.195 0.016 262);
-  --hairline: oklch(1 0 0 / 7%);
-  --card: oklch(0.195 0.016 262);
-  --card-foreground: oklch(0.955 0.006 260);
-  --popover: oklch(0.215 0.016 262);
-  --popover-foreground: oklch(0.955 0.006 260);
-  --primary: oklch(0.72 0.14 258);
-  --primary-foreground: oklch(0.16 0.014 262);
-  --secondary: oklch(0.25 0.016 262);
-  --secondary-foreground: oklch(0.955 0.006 260);
-  --muted: oklch(0.24 0.016 262);
-  --muted-foreground: oklch(0.7 0.016 262);
-  --accent: oklch(0.28 0.04 262);
-  --accent-foreground: oklch(0.9 0.04 258);
+  --background: oklch(0.135 0.005 268);
+  --foreground: oklch(0.96 0.003 265);
+  --surface: oklch(0.172 0.006 268);
+  --sunken: oklch(0.15 0.005 268);
+  --hairline: oklch(1 0 0 / 7.5%);
+  --card: oklch(0.172 0.006 268);
+  --card-foreground: oklch(0.96 0.003 265);
+  --popover: oklch(0.195 0.007 268);
+  --popover-foreground: oklch(0.96 0.003 265);
+  --primary: oklch(0.96 0.003 265);
+  --primary-foreground: oklch(0.17 0.006 265);
+  --secondary: oklch(0.235 0.008 265);
+  --secondary-foreground: oklch(0.96 0.003 265);
+  --muted: oklch(0.23 0.008 265);
+  --muted-foreground: oklch(0.72 0.01 265);
+  --accent: oklch(0.24 0.008 265);
+  --accent-foreground: oklch(0.96 0.003 265);
   --destructive: oklch(0.7 0.18 25);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.72 0.14 258);
-  --sev-critical: oklch(0.7 0.18 25);
-  --sev-high: oklch(0.74 0.15 48);
-  --sev-medium: oklch(0.82 0.14 82);
-  --sev-low: oklch(0.65 0.02 262);
-  --positive: oklch(0.74 0.14 155);
-  --chart-1: oklch(0.72 0.14 258);
-  --chart-2: oklch(0.74 0.14 155);
-  --chart-3: oklch(0.82 0.14 82);
-  --chart-4: oklch(0.74 0.15 48);
-  --chart-5: oklch(0.65 0.02 262);
-  --sidebar: oklch(0.195 0.016 262);
-  --sidebar-foreground: oklch(0.955 0.006 260);
-  --sidebar-primary: oklch(0.72 0.14 258);
-  --sidebar-primary-foreground: oklch(0.16 0.014 262);
-  --sidebar-accent: oklch(0.25 0.016 262);
-  --sidebar-accent-foreground: oklch(0.955 0.006 260);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.72 0.14 258);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.7 0.17 280);
+  --agent: oklch(0.7 0.17 280);
+  --agent-foreground: oklch(0.16 0.01 265);
+  --agent-ink: oklch(0.79 0.13 280);
+  --sev-critical: oklch(0.68 0.19 25);
+  --sev-high: oklch(0.75 0.15 55);
+  --sev-medium: oklch(0.83 0.14 85);
+  --sev-low: oklch(0.6 0.01 265);
+  --sev-critical-ink: oklch(0.76 0.15 25);
+  --sev-high-ink: oklch(0.8 0.12 55);
+  --sev-medium-ink: oklch(0.85 0.12 85);
+  --positive: oklch(0.72 0.15 155);
+  --positive-ink: oklch(0.78 0.13 155);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --panel-shadow: 0 0 0 0 transparent;
+  --pop-shadow: 0 0 0 1px oklch(1 0 0 / 6%), 0 20px 48px -16px oklch(0 0 0 / 70%);
 }
 
 @layer base {
@@ -150,43 +156,117 @@
   }
   html {
     @apply font-sans;
-    scroll-behavior: smooth;
-    /* Anchored sections land below the sticky top bar, not under it. */
-    scroll-padding-top: 5.5rem;
+    -webkit-text-size-adjust: 100%;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "ss01", "cv11";
+    text-rendering: optimizeLegibility;
   }
   ::selection {
-    background: color-mix(in oklch, var(--primary) 22%, transparent);
+    background: color-mix(in oklch, var(--agent) 22%, transparent);
+  }
+  /* One visible focus style for everything keyboard-reachable that doesn't
+     bring its own (components that do use the same ring colour). */
+  :where(a, button, [role="button"], [tabindex], summary, input, textarea, select):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Programmatic focus on a view heading after navigation is for screen
+     readers; it shouldn't draw a ring on a heading. */
+  h1[tabindex="-1"]:focus {
+    outline: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }
 
-/* Figures line up in columns and don't jitter while counting up. */
+/* Figures that sit in columns: equal-width digits so they line up. Large
+   standalone numbers use the sans's proportional figures instead. */
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 @utility figure {
   font-family: var(--font-geist-mono);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
+/* Small mono labels: the ledger's column heads. */
 @utility eyebrow {
   font-family: var(--font-geist-mono);
   font-size: 0.6875rem;
-  letter-spacing: 0.12em;
+  line-height: 1rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-/* The instrument grid behind the hero: faint, and fades out at the edges. */
-@utility dot-grid {
-  background-image: radial-gradient(color-mix(in oklch, var(--foreground) 13%, transparent) 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: radial-gradient(ellipse 80% 70% at 30% 40%, black 30%, transparent 75%);
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--radius) * 1.5);
+  box-shadow: var(--panel-shadow);
+}
+
+/* The instrument grid: a faint measured lattice that fades out at the
+   edges. Used once per screen, behind the hero. */
+@utility grid-lattice {
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 6%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 70% 90% at 85% 0%, black 10%, transparent 70%);
+}
+
+/* The agent's working edge: a slow light travelling round a border. Only
+   ever on something the model is doing right now. */
+@utility agent-edge {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--edge-angle, 0deg),
+      transparent 0deg,
+      color-mix(in oklch, var(--agent) 85%, transparent) 60deg,
+      transparent 140deg,
+      transparent 360deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: edge-spin 3.2s linear infinite;
+  }
+}
+
+@property --edge-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes edge-spin {
+  to {
+    --edge-angle: 360deg;
+  }
 }
 
 /* Loading placeholder: a soft highlight sweeping across a muted block. */
@@ -194,7 +274,7 @@
   background-image: linear-gradient(
     90deg,
     var(--muted) 0%,
-    color-mix(in oklch, var(--muted), var(--foreground) 7%) 50%,
+    color-mix(in oklch, var(--muted), var(--foreground) 6%) 50%,
     var(--muted) 100%
   );
   background-size: 200% 100%;
@@ -206,6 +286,11 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
 }
 
 @keyframes placeholder-sweep {
@@ -223,13 +308,39 @@
     transform: translateX(-100%);
   }
   to {
-    transform: translateX(250%);
+    transform: translateX(300%);
+  }
+}
+
+@keyframes agent-arc {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .agent-edge::before {
+    animation: none !important;
+    background: color-mix(in oklch, var(--agent) 45%, transparent);
+  }
   .loading-block,
   .animate-scan {
     animation: none !important;
   }
+}
+
+@media print {
+  [data-print-hidden] {
+    display: none !important;
+  }
+}
+
+/* A horizontal scroll row whose right edge fades, so clipped chips read as
+   "more this way" rather than cut off. */
+@utility fade-x {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent);
 }

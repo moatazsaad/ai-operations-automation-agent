@@ -24,7 +24,7 @@ Three ways to authenticate, in descending privilege:
 3. Session cookie with ``role=demo`` - read-only. May read metrics and
    view already-generated reports, and may ask the agent, but cannot
    trigger report generation or reach any agent tool that writes
-   (see READ_ONLY_BLOCKED_MCP_TOOLS).
+   (see app.read_only_mcp.READ_ONLY_TOOLS).
 
 CSRF: the session cookie is ``SameSite=Strict``, so a third-party site
 cannot make the browser send it, and the API only accepts JSON bodies.
@@ -54,9 +54,8 @@ logger = logging.getLogger(__name__)
 ROLE_OPERATOR = "operator"
 ROLE_DEMO = "demo"
 
-# MCP tools withheld from the read-only demo role. These either write
-# files or kick off an operational action; everything else the agent can
-# reach is a read-only query.
+# Write-tool inventory for drift tests. ReadOnlyMCPServer independently
+# restricts discovery and invocation to explicitly classified reads.
 READ_ONLY_BLOCKED_MCP_TOOLS = [
     "generate_operations_report",
     "generate_sales_report",
@@ -281,6 +280,7 @@ def require_authenticated(
     principal: Principal | None = Depends(optional_principal),
 ) -> Principal:
     """Any authenticated caller: operator, demo, or service."""
+    # A 401 means we could not identify the caller.
     if principal is None:
         raise HTTPException(status_code=401, detail="Authentication required")
     return principal
@@ -290,6 +290,7 @@ def require_operator(
     principal: Principal = Depends(require_authenticated),
 ) -> Principal:
     """Operator-only: anything that writes or triggers an operation."""
+    # A 403 means we know the caller but this role cannot do that.
     if not principal.is_operator:
         raise HTTPException(
             status_code=403,

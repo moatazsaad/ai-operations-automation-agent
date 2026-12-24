@@ -159,50 +159,21 @@ not against the model. Worth being precise about — see §7.
 
 ## 4. Walkthrough: `/slack/events`
 
-### Step 1 — read body twice, log safely
+### Step 1 — authenticate the raw request
 
-```python
-raw_body = await request.body()
-payload = await request.json()
+Verify the signature and timestamp against the exact body bytes before JSON
+parsing. Invalid signatures get 403. Reject malformed signed JSON or an event
+with an invalid shape with 400. Only routing metadata is logged for callbacks.
 
-inner_event = payload.get("event") or {}
-logging.info(
-    "Slack event received: type=%s event_type=%s event_id=%s channel=%s",
-    payload.get("type"),
-    inner_event.get("type"),
-    payload.get("event_id"),
-    inner_event.get("channel"),
-)
-```
+### Step 2 — validate the setup challenge
 
-Only routing metadata is logged. The previous version logged the **entire
-payload**, which meant message text and Slack user IDs landed in
-`journalctl` — user content in logs that get retained and shipped elsewhere.
-Now: event type, event id, channel. No text, no user id.
+For a signed `url_verification` request, return the nonblank string challenge.
+A missing or malformed challenge gets 400.
 
-Note `payload.get("event") or {}` rather than `.get("event", {})` — the former
-also handles an explicit `null`.
+### Step 3 — deduplicate events
 
-### Step 2 — URL verification (before signature check)
-
-```python
-if payload.get("type") == "url_verification":
-    return JSONResponse(content={"challenge": payload["challenge"]})
-```
-
-When you register the endpoint, Slack POSTs a challenge and expects it echoed.
-
-> **Finding.** This branch sits **before** signature verification, so this one
-> payload type is processed unauthenticated. The impact is bounded — it only
-> echoes a caller-supplied string, with no state change and no data
-> disclosure — but it makes the endpoint an unauthenticated echo service, and
-> `payload["challenge"]` uses direct indexing, so a `url_verification` body
-> without that key raises `KeyError` → 500. Verifying the signature first, then
-> branching, is strictly better and costs nothing. Appendix B.
-
-### Step 3 — verify, then dedupe
-
-As described in §3. Invalid signature → `403`.
+Check the event ID before handling a callback. A repeated ID gets a successful
+acknowledgment without repeating the action.
 
 ### Step 4 — filter to real mentions
 
@@ -578,7 +549,7 @@ entire defence, and rotating it is the incident response.
 | Bot-loop prevention | ✅ `bot_message` subtype check |
 | Payload content kept out of logs | ✅ metadata only |
 | Generic errors to the channel | ✅ tracebacks to log only |
-| `url_verification` processed unsigned | ⚠️ finding (§4 step 2) |
+| Setup challenge | Signature and challenge validated (§4) |
 | Slack agent gets read-only tool set | ✅ fixed in Phase 2 (§4 step 8) |
 | Approval = self-approval | ⚠️ by design; don't overclaim |
 | No Slack-identity → app-role mapping | ⚠️ workspace membership is the credential |
@@ -599,7 +570,7 @@ edges — `slack_client`, the two report builders, and `Runner.run`:
 - a redelivered `event_id` is processed once
 - an unsigned request gets 403 and posts nothing
 
-Still untested: `url_verification`, the `bot_message` filter, the
+Still untested: the `bot_message` filter, the
 error-handling branch, and the one-pending-report-per-channel overwrite.
 Exercise 4.
 
