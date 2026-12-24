@@ -1,6 +1,6 @@
 # AI Procurement Control Tower progress
 
-Updated 2026-12-24. Use this log for current decisions and next steps. The [archived November status report](https://github.com/moatazsaad/ai-operations-automation-agent/blob/bfa42d4dab062c0c1ad770c0725ae4115e2c8538/docs/PROJECT_STATUS.md) records earlier design decisions and test results.
+Updated 2026-12-24. Use this log for current decisions and next steps.
 
 ## Project principles
 
@@ -103,7 +103,7 @@ The published history now ends at `bfa42d4` after removal of one co-author trail
 
 ## Repository cleanup · 2026-12-19
 
-Removed six unused UI components and six obsolete README assets. The technical reference still uses the project overview image. The [contribution guide](../CONTRIBUTING.md) now holds the development instructions. The older status document remains available in Git history through the link above.
+Removed six unused UI components and six obsolete README assets. The technical reference still uses the project overview image. The [contribution guide](../CONTRIBUTING.md) now holds the development instructions. The older status document was retired.
 
 All 565 backend tests passed, along with frontend lint, the production build and 18 mobile layout checks. Cleanup is local.
 

@@ -763,7 +763,7 @@ Design choices:
   seed supplier or item name appears in the message.
 - **Notify-only.** Approval happens in the dashboard. Slack carries no
   mapping from Slack identity to app roles, so a Slack "approve" would let
-  anyone in the channel act as the operator ([archived decision, §7.9](https://github.com/moatazsaad/ai-operations-automation-agent/blob/bfa42d4dab062c0c1ad770c0725ae4115e2c8538/docs/PROJECT_STATUS.md)).
+  anyone in the channel act as the operator.
 - **No duplicates.** It fires once, after `finish_run`, and only when the
   review proposed something new — a review whose proposals were all
   duplicates of open actions sends nothing. Action-level Slack messages
