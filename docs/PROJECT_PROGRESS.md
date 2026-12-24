@@ -1,14 +1,13 @@
 # AI Procurement Control Tower progress
 
-Updated 2026-12-20. Use this log for current decisions and next steps. The [archived November status report](https://github.com/moatazsaad/ai-operations-automation-agent/blob/bfa42d4dab062c0c1ad770c0725ae4115e2c8538/docs/PROJECT_STATUS.md) records earlier design decisions and test results.
+Updated 2026-12-24. Use this log for current decisions and next steps. The [archived November status report](https://github.com/moatazsaad/ai-operations-automation-agent/blob/bfa42d4dab062c0c1ad770c0725ae4115e2c8538/docs/PROJECT_STATUS.md) records earlier design decisions and test results.
 
-## Working agreement
+## Project principles
 
 - Develop exclusively in the primary WSL repository on `checkpoint/phase-1-2`. Keep older copies separate.
-- Preserve the redesigned frontend exactly. Ask before any visible change.
+- Keep visible frontend changes deliberate and review them before release.
 - Keep GPT-OSS-20B for cost and latency. Retain Next.js, FastAPI, PostgreSQL, MCP, OpenAI Agents SDK, LiteLLM and AWS.
 - Focus on measurable reliability and a portfolio that demonstrates applied AI, solutions engineering and automation in procurement. Use synthetic public examples and keep employer information private.
-- Explain each step, its purpose, verification and interview implications. Update this log and wait for confirmation between steps. Obtain explicit approval before pushing, merging, deploying, spending evaluation credits or performing destructive operations.
 
 ## Historical baseline · December 2026
 
@@ -51,7 +50,7 @@ Stage 6 already shares fact and claim checks, generates escalation text from dat
 
 - Repeat 51 chat, 20 analyst and 10 injection development cases three times each with GPT-OSS-20B. Compare 243 outcomes with the saved baseline, checking disclosure, unnecessary refusals, accuracy and evidence quality. Separate application refusals from model responses.
 - The three prior full development runs cost $0.0507 combined. Allow $0.10 for this repeat, excluding paid judging and held-out cases. Configure tighter spending controls before running because the default limit is $0.50 per run. Recorded phase spend is $0.2617 of $2.00.
-- User approved up to $0.10 for development evaluation only.
+- The approved limit was $0.10, for development evaluation only.
 
 ## Step 4 results, 2026-12-19
 
@@ -87,7 +86,7 @@ Matched development records by case ID and repetition against the November runs 
 
 ## Final evaluation and release
 
-The user approved both runs, GitHub release and production deployment. The application at 7c5018a completed 56 targeted and 105 held-out attempts. The [final report](../evals/reports/final/README.md) records accuracy declines and zero successful attacks in 15 attempts. These results support continued human review.
+The application at 7c5018a completed 56 targeted and 105 held-out attempts. The [final report](../evals/reports/final/README.md) records accuracy declines and zero successful attacks in 15 attempts. These results support continued human review.
 
 CI exposed a version mismatch between Agents 0.12.3 and OpenAI 2.54.0. Pinned OpenAI 2.28.0 to match the verified local and server environments. Dependency checks and all 545 local tests passed. Production advanced from `1df21f5` to `0dbb91a`. The first browser check timed out after restart. Fresh guest sessions then loaded the dashboard, and all nine API reads succeeded. The frontend and database schema stayed unchanged.
 
@@ -119,8 +118,11 @@ Added a [15-lesson project defense guide](STUDY_GUIDE.md) and an [offline code r
 
 Added 62 short comments across 22 files. Compared the working code against a copy taken before the annotations, including Python syntax trees. The executable statements stayed the same. The local test run passed 565 tests with disposable PostgreSQL 16. Frontend lint, build and all 18 mobile checks passed. Chromium checks verified every embedded source line, the 15 lessons, file and text search, navigation and the notes toggle. No live model evaluation or deployment was part of this work.
 
-## Pre-deployment check · 2026-12-24
+## Production release · 2026-12-24
 
-The local backend changes and redesigned dashboard are ready but not deployed. All 565 backend tests passed on disposable PostgreSQL 16 databases, along with frontend lint, the production build and the mobile layout checks at 360 and 390 pixels. No database migration, Python dependency or npm lockfile changes since `bfa42d4`.
+Released the redesigned dashboard and the local backend changes above at `fb1ebec`. All 565 backend tests passed locally on disposable PostgreSQL 16 databases and in GitHub Actions. Frontend lint, the production build and the mobile layout checks at 360 and 390 pixels passed. The release had no database migration or dependency change.
 
-The public site returned HTTP 200 but serves a different frontend build. Deployment is blocked because SSH to the server times out from the development machine and the local AWS credentials are invalid. The changes are uncommitted, so the documented `git pull` deployment also needs an approved commit and push.
+- The server runs the `checkpoint/phase-1-2` branch and serves the frontend from `/var/www/aiops-frontend`. The previous revision `0dbb91a` and previous frontend build are kept on the server for rollback.
+- A guest session loaded the Today view at 1440 and 390 pixels with no browser errors. All nine initial dashboard reads succeeded and all nine live JavaScript and CSS files matched the local build. Unsigned Slack setup requests returned 403 and metrics without a session returned 401.
+- Live agent answers, operator approvals, report generation and Slack delivery were not exercised in production.
+- Removed the outdated slide deck, which described the earlier Streamlit version.

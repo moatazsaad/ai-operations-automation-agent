@@ -838,7 +838,7 @@ missing:
    AI model that was not independent of the eval's design, not from a
    procurement expert. The judge is GPT-OSS-family, which would favour GPT-OSS if anything.
 
-The decision, and whether to spend held-out uses on it, is yours. If
+The decision, including whether to spend held-out uses on it, stays open. If
 the default does change, it is one env var (`LLM_MODEL`, ch 7). The
 rest of Phase 3 (stage 6's "after" run) should then use the new model.
 
