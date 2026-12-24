@@ -216,7 +216,7 @@ When code and this guide disagree, **the guide is the bug**. Record fixes here.
 
 | Date | What drifted | Chapter(s) | Fixed |
 |---|---|---|---|
-| 2026-11-28 | Initial guide written against commit `fc3db37` + the Phase 1 security/testing work | all | — |
+| 2026-11-28 | Initial guide written against commit `86241c7` + the Phase 1 security/testing work | all | — |
 | 2026-12-20 | The index still used old table, route and test counts, described the evaluation as ongoing and overstated approval guarantees. | README, [study guide](../STUDY_GUIDE.md) | yes |
 | 2026-11-28 | Item 2.4 said "the 10 read tools"; the read-only MCP scope exposes **11** (14 tools − 3 write) | appendix B | yes |
 | 2026-11-29 | `docs/learning/README.md` linked a nonexistent anchor `#documentation-drift-log` | README | yes |

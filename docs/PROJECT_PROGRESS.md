@@ -94,7 +94,7 @@ CI exposed a version mismatch between Agents 0.12.3 and OpenAI 2.54.0. Pinned Op
 
 December 19, 2026.
 
-The published history now ends at `bfa42d4` after removal of one co-author trailer. It has the same files as the deployed release `0dbb91a`. The following work remains local.
+The published history ended at `09f2db0`, with the same files as the deployed release `0dbb91a`. The following work was local at that point.
 
 - Analyzed findings include labeled purchase order, supplier, delay, stock threshold and data gap details from the original snapshot. The model's answer is checked before these records are added. They cannot raise its evidence rating or count toward raw model evaluation results.
 - Replayed the two December analyst development runs using the existing required-fact matcher. The raw replies contained all required facts in 49/60 and 31/48 attempts. Including the snapshot lines yielded 60/60 and 48/48. These are repeated cases and measure only whether the text includes the expected facts. Contradictions and action errors can remain.
@@ -120,7 +120,7 @@ Added 62 short comments across 22 files. Compared the working code against a cop
 
 ## Production release · 2026-12-24
 
-Released the redesigned dashboard and the local backend changes above at `fb1ebec`. All 565 backend tests passed locally on disposable PostgreSQL 16 databases and in GitHub Actions. Frontend lint, the production build and the mobile layout checks at 360 and 390 pixels passed. The release had no database migration or dependency change.
+Released the redesigned dashboard and the local backend changes above at `02b9f37`. All 565 backend tests passed locally on disposable PostgreSQL 16 databases and in GitHub Actions. Frontend lint, the production build and the mobile layout checks at 360 and 390 pixels passed. The release had no database migration or dependency change.
 
 - The server runs the `checkpoint/phase-1-2` branch and serves the frontend from `/var/www/aiops-frontend`. The previous revision `0dbb91a` and previous frontend build are kept on the server for rollback.
 - A guest session loaded the Today view at 1440 and 390 pixels with no browser errors. All nine initial dashboard reads succeeded and all nine live JavaScript and CSS files matched the local build. Unsigned Slack setup requests returned 403 and metrics without a session returned 401.

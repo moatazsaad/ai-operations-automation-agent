@@ -25,14 +25,14 @@ This is the order visible in Git. Work happened on more than one branch. A commi
 | Apr 25 · `9558f74` | Sales tables, metric services, agent, MCP server, report and Slack code were already present in the initial commit. | Can a question and a scheduled report use the same figures? Start with shared queries. |
 | May 10–20 · `a5b7f47`, `3ce8828`, `6e0c8e7` | Procurement dashboard, reporting, agent tools and deployment configuration. | Why bring inventory and supplier history together? Either alone can lead to a poor reorder decision. |
 | Jul 14 · `82434b1` | Report duplication, Slack routing and connection cleanup fixes. | What happens when I run it twice, a message goes to the wrong handler or a database call fails? |
-| Aug 7 · `d681585` | Replaced Streamlit with Next.js and added API authentication. | A separate frontend gives more control over the screen. It also creates an API contract and a session to maintain. |
-| Nov 29 · `183da2b` | Security work and a saved risk review with proposals, human decisions and an audit history. | How do I stop a suggestion from immediately becoming an action? |
-| Dec 5–6 · `7df55f8`, `1d4b8fc` | Reproducible setup, tests and a standalone MCP package. | Can someone reproduce a calculation without my server or private data? |
-| Dec 9 · `9ed036e`, `8530004`, `96f4766`, `71dcdcd` | Evaluation baseline, redesigned dashboard, guest access and a fix for a cached session loop. | How do I measure an answer and let a visitor explore safely? |
-| Dec 19 · `8947493`, `bfa42d4` | Evidence checks, chat safeguards, separate scoring, final results and a dependency pin. | Did the changes help the user? Compare each outcome and keep the regressions visible. |
+| Aug 7 · `4b4ec5a` | Replaced Streamlit with Next.js and added API authentication. | A separate frontend gives more control over the screen. It also creates an API contract and a session to maintain. |
+| Nov 29 · `028a285` | Security work and a saved risk review with proposals, human decisions and an audit history. | How do I stop a suggestion from immediately becoming an action? |
+| Dec 5–6 · `5123a11`, `f2fd7ea` | Reproducible setup, tests and a standalone MCP package. | Can someone reproduce a calculation without my server or private data? |
+| Dec 9 · `236c32b`, `873cd77`, `f6dbb69`, `22e7bf0` | Evaluation baseline, redesigned dashboard, guest access and a fix for a cached session loop. | How do I measure an answer and let a visitor explore safely? |
+| Dec 19 · `bf71d8d`, `09f2db0` | Evidence checks, chat safeguards, separate scoring, final results and a dependency pin. | Did the changes help the user? Compare each outcome and keep the regressions visible. |
 | Local follow-up | Read-only tool checks, empty reply handling, signed Slack setup requests and source records alongside analyses. | Which changes have been tested locally since the published comparison? |
 
-Verify one step with `git show --stat 82434b1` and another with `git show --stat 183da2b`. Use `git log --reverse --oneline` for the full history. The study order below starts with data because it is easier to explain a model's answer once you know the correct result.
+Verify one step with `git show --stat 82434b1` and another with `git show --stat 028a285`. Use `git log --reverse --oneline` for the full history. The study order below starts with data because it is easier to explain a model's answer once you know the correct result.
 
 ## 3 · Draw the system from memory
 
@@ -255,7 +255,7 @@ Read [deployment notes](REFERENCE.md), [Nginx configuration](../deploy/nginx.con
 | A risk is visible with no explanation | Rank and analysis status | Was it selected? Did time expire? Did the provider or parser fail? |
 | A proposal never appears | Audit events | Look for rejected parameters, an existing open proposal or a failed analysis. |
 | Approval returns 409 | Latest action state | Another request may have decided it. Refresh before doing anything else. |
-| New code passes locally but CI fails | CI versions and dependency pins | Compare the clean install to the local environment. See `bfa42d4` for the SDK pin. |
+| New code passes locally but CI fails | CI versions and dependency pins | Compare the clean install to the local environment. See `09f2db0` for the SDK pin. |
 
 **Design exercise.** A buyer asks for net reorder quantity. The existing PO amount is in dollars. You cannot subtract dollars from units. Add item IDs and remaining units per order line, handle partial receipts and cancellations, decide which delivery dates count, then test those rules in the service. Update the API, tool and frontend types together. Show both gross and net suggestions until the policy is understood. This is a proposed improvement.
 
